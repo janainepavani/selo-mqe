@@ -5,7 +5,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWith
 import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, writeBatch,
   serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { getStorage, ref as sref, uploadBytesResumable, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
-import { firebaseConfig } from "./firebase-config.js";
+import { firebaseConfig, appCheckSiteKey } from "./firebase-config.js";
 
 const ADMIN_EMAIL = "janaine@janainepavani.com";
 const fb = initializeApp(firebaseConfig);
@@ -558,7 +558,7 @@ function diario() {
   S.diario.slice().sort((a, b) => (b.data || "").localeCompare(a.data || "") || (b.criado || 0) - (a.criado || 0)).forEach(e => { const k = isoD(semanaDe(e.data || hoje())); (g[k] ??= []).push(e); });
   const form = S.canEdit ? `<form id="dform" class="ed" style="margin-bottom:8px">
     <div class="f"><label for="dTexto">O que aconteceu no selo</label><textarea id="dTexto" placeholder="Toque em Falar e conte o que foi feito: reuniões, decisões, conversas, avanços."></textarea></div>
-    <div class="bar"><button type="button" class="btn" id="dFalar">Falar</button><input id="dData" type="date" value="${hoje()}" aria-label="Data" style="flex:0 1 170px"><button class="btn pri">Salvar no diário</button></div>
+    <div class="bar"><button type="button" class="btn" id="dFalar">Falar</button><button type="button" class="btn" id="dOrg">Organizar texto</button><button type="button" class="btn" id="dDesf" hidden>Desfazer</button><input id="dData" type="date" value="${hoje()}" aria-label="Data" style="flex:0 1 170px"><button class="btn pri">Salvar no diário</button></div>
     <p id="dMsg" style="color:var(--mut);margin:0;font-size:14px"></p></form>` : "";
   if (!g[isoD(semanaDe(hoje()))]) g[isoD(semanaDe(hoje()))] = [];
   return form + (Object.keys(g).length ? Object.keys(g).sort().reverse().map(k => {
@@ -1056,7 +1056,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "11/12 14h30";
+const VERSAO = "11/12 14h40";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1115,3 +1115,39 @@ function maisOuvidas(n) {
   for (const m of S.streams) for (const [k, f] of Object.entries(m.faixas || {})) { const F = T[k] ??= { titulo: f.titulo, art: separaCreditos(f.artista).artista, qtd: 0, sp: 0 }; F.qtd += f.qtd || 0; F.sp += (f.lojas || {}).Spotify || 0; }
   return Object.values(T).filter(f => f.qtd > 0).sort((a, b) => b.qtd - a.qtd).slice(0, n);
 }
+
+
+// ---------- Organizar o texto falado com o Gemini (Firebase AI Logic) ----------
+let aiModel = null, textoAntes = "";
+async function modeloIA() {
+  if (aiModel) return aiModel;
+  if (!appCheckSiteKey) throw new Error("A organização de texto ainda não foi ativada no Firebase. Avise a Janaine.");
+  // App separado, na versão nova do Firebase, só para a IA: o resto do app continua na versão que já funciona
+  const V = "https://www.gstatic.com/firebasejs/12.19.0/";
+  const [{ initializeApp: iniApp }, { initializeAppCheck, ReCaptchaEnterpriseProvider }, { getAI, getGenerativeModel, GoogleAIBackend }] = await Promise.all([
+    import(V + "firebase-app.js"), import(V + "firebase-app-check.js"), import(V + "firebase-ai.js")]);
+  const fbIA = iniApp(firebaseConfig, "ia");
+  initializeAppCheck(fbIA, { provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey), isTokenAutoRefreshEnabled: true });
+  const ai = getAI(fbIA, { backend: new GoogleAIBackend() });
+  const nomes = [...new Set(S.faixas.flatMap(f => [f.artista, f.titulo, f.projeto]).filter(Boolean))].slice(0, 150).join("; ");
+  aiModel = getGenerativeModel(ai, { model: "gemini-3.5-flash-lite", systemInstruction:
+    "Você organiza anotações faladas (ditadas e transcritas automaticamente) da diretora artística do selo musical católico Músicas que Evangelizam, da TV Evangelizar. " +
+    "Devolva o mesmo conteúdo em português do Brasil, bem escrito: pontuação, letras maiúsculas, frases curtas e parágrafos curtos; use itens com hífen quando ela listar várias coisas. " +
+    "Corrija só erros óbvios de transcrição, principalmente de nomes próprios. Mantenha a primeira pessoa, o tom dela e todas as informações. Não invente, não resuma, não acrescente comentários, títulos ou conclusões. Não use travessões. " +
+    "Responda apenas com o texto organizado. Nomes que podem aparecer: ONErpm, Spotify, Padre Reginaldo Manzotti, Danilo Dyba, TV Evangelizar, Evangelizar Play, VEM; " + nomes });
+  return aiModel;
+}
+document.addEventListener("click", async e => {
+  if (e.target.id === "dDesf") { $("dTexto").value = textoAntes; e.target.hidden = true; $("dMsg").textContent = "Texto original de volta."; return; }
+  if (e.target.id !== "dOrg" || !S.canEdit) return;
+  const T = $("dTexto"), txt = T.value.trim(); if (!txt) { $("dMsg").textContent = "Fale ou escreva alguma coisa antes."; return; }
+  if (rec) rec.stop();
+  const b = e.target; b.disabled = true; b.textContent = "Organizando…";
+  try {
+    const m = await modeloIA();
+    const r = await m.generateContent(txt);
+    const out = (r.response.text() || "").trim();
+    if (out) { textoAntes = T.value; T.value = out; $("dDesf").hidden = false; $("dMsg").textContent = "Confira o texto. Se não gostar, toque em Desfazer. Depois toque em Salvar no diário."; }
+  } catch (x) { $("dMsg").textContent = "Não consegui organizar: " + (x.message || x); }
+  b.disabled = false; b.textContent = "Organizar texto";
+});

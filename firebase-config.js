@@ -7,3 +7,6 @@ export const firebaseConfig = {
   messagingSenderId: "569014894597",
   appId: "1:569014894597:web:ce491a29a3d83012d35c6c"
 };
+
+// Chave do site no reCAPTCHA Enterprise, usada pelo App Check (exigido pelo Firebase AI Logic para organizar textos). Não é senha.
+export const appCheckSiteKey = "";
