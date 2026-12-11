@@ -690,7 +690,7 @@ function catalogo() {
   return (S.parceiro ? `<p style="margin:0 0 10px">Catálogo do selo Músicas que Evangelizam. Toque numa faixa para ouvir, ver a letra e os temas.</p>` : "") + `<div class="bar"><input id="q" type="search" placeholder="Buscar no catálogo" value="${esc(S.q)}" aria-label="Buscar no catálogo"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${temas.map(t => `<option${S.tema === t ? " selected" : ""}>${esc(t)}</option>`).join("")}</select><button class="btn" id="copiaCat">Copiar lista para pitching</button>${S.canEdit ? `<button class="btn pri" id="addCat">Nova faixa lançada</button>` : ""}</div>
   <p style="color:var(--mut);margin:0 0 6px">${L.length} ${L.length === 1 ? "faixa" : "faixas"}${S.tema ? " com o tema " + esc(S.tema) : " no catálogo"}${semLetra ? ` · ${semLetra} ainda sem letra` : ""}. Toque numa faixa para ver a letra, os temas e o áudio.</p>` + novosH +
   (L.map(f => { const st = streamsDa(f);
-    const num = st !== null ? nf(st) + " streams (ONErpm)" : f.plays ? nf(f.plays) + " plays no Spotify" + (f.playsData ? " em " + fmt(f.playsData) : "") : "";
+    const num = st !== null ? nf(Math.round(st)) + " streams (ONErpm)" : f.plays ? nf(f.plays) + " plays no Spotify" + (f.playsData ? " em " + fmt(f.playsData) : "") : "";
     return `<button class="it" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista, f.data ? fmt(f.data) : "", f.isrc].filter(Boolean).join(" · "))}</div><div class="tg">${esc((f.temas || []).join(" · ") || "Sem tema")}${(f.letra || "").trim() ? "" : " · sem letra"}</div></div><div class="r">${num ? `<span class="m">${num}</span>` : ""}</div></button>`; }).join("") || `<p class="empty">Nenhuma faixa lançada ${S.tema || S.q ? "com esse filtro" : "ainda"}.</p>`);
 }
 document.addEventListener("click", async e => {
@@ -703,14 +703,18 @@ document.addEventListener("click", async e => {
 });
 
 // ---------- Relatório mensal da ONErpm (Excel "Detalhado", aba Masters) ----------
-const LOJA = s => { const n = norm(s); return /spotify/.test(n) ? "Spotify" : /youtube/.test(n) ? "YouTube" : /apple|itunes/.test(n) ? "Apple Music" : /deezer/.test(n) ? "Deezer" : /amazon/.test(n) ? "Amazon" : /tiktok|resso/.test(n) ? "TikTok" : /facebook|instagram|meta/.test(n) ? "Meta" : String(s || "Outras").trim() || "Outras"; };
+const LOJA = s => { const n = norm(s); return /spotify/.test(n) ? "Spotify" : /youtube/.test(n) ? "YouTube" : /apple|itunes/.test(n) ? "Apple Music" : /deezer/.test(n) ? "Deezer" : /amazon/.test(n) ? "Amazon Music" : /claro/.test(n) ? "Claro Música" : /tiktok|resso/.test(n) ? "TikTok" : /facebook|instagram|meta/.test(n) ? "Facebook e Instagram" : /snapchat/.test(n) ? "Snapchat" : String(s || "Outras").trim() || "Outras"; };
+// Redes sociais: a música usada em vídeos (Reels, Stories, TikTok). Contado à parte dos streams de música.
+const REDE = l => ["Facebook e Instagram", "TikTok", "Snapchat"].includes(l);
 function streamsBox() {
   const M = S.streams.slice().sort((a, b) => b.mes.localeCompare(a.mes));
   let m = M.find(x => x.mes === S.mesSt) || M[0];
   if (S.mesSt === "*" && M.length) { // soma de todos os meses importados
-    const T = { mes: "*", total: 0, lojas: {}, faixas: {} };
-    for (const x of M) { T.total += x.total || 0; for (const [l, q] of Object.entries(x.lojas || {})) T.lojas[l] = (T.lojas[l] || 0) + q;
-      for (const [k, f] of Object.entries(x.faixas || {})) { const F = T.faixas[k] ??= { ...f, qtd: 0 }; F.qtd += f.qtd || 0; } }
+    const T = { mes: "*", total: 0, redes: 0, lojas: {}, lojasRedes: {}, faixas: {} };
+    for (const x of M) { T.total += x.total || 0; T.redes += x.redes || 0;
+      for (const [l, q] of Object.entries(x.lojas || {})) T.lojas[l] = (T.lojas[l] || 0) + q;
+      for (const [l, q] of Object.entries(x.lojasRedes || {})) T.lojasRedes[l] = (T.lojasRedes[l] || 0) + q;
+      for (const [k, f] of Object.entries(x.faixas || {})) { const F = T.faixas[k] ??= { ...f, qtd: 0, redes: 0 }; F.qtd += f.qtd || 0; F.redes += f.redes || 0; } }
     m = T;
   }
   const imp = S.canEdit ? `<div class="up" style="margin-top:8px"><label class="btn">Importar relatório da ONErpm<input type="file" id="oneFile" accept=".xlsx,.xls,.csv" hidden></label><span id="oneMsg" style="color:var(--mut);font-size:14px">No painel da ONErpm, na conta do selo: Accounting, Monthly Reports, formato Detailed.</span></div>` : "";
@@ -718,11 +722,13 @@ function streamsBox() {
   const lojas = Object.entries(m.lojas || {}).sort((a, b) => b[1] - a[1]), max = lojas[0]?.[1] || 1;
   const todasF = Object.values(m.faixas || {}).sort((a, b) => b.qtd - a.qtd);
   const top = todasF;
-  return `<h2 class="frh">Streams por plataforma (ONErpm)<span>${nf(m.total || 0)}</span></h2>
+  return `<h2 class="frh">Streams por plataforma (ONErpm)<span>${nf(Math.round(m.total || 0))}</span></h2>
   <div class="bar" style="margin-top:8px"><select id="mesSt" aria-label="Mês do relatório">${M.length > 1 ? `<option value="*"${m.mes === "*" ? " selected" : ""}>Todos os meses (${M.length})</option>` : ""}${M.map(x => `<option value="${esc(x.mes)}"${x.mes === m.mes ? " selected" : ""}>${esc(mesNome(x.mes))}</option>`).join("")}</select>${S.canEdit ? `<button class="btn" data-apagast="${esc(m.mes)}" style="color:#b0263b${m.mes === "*" ? ";display:none" : ""}">Apagar este mês</button><button class="btn" data-apagast="*" style="color:#b0263b">Apagar todos os relatórios</button>` : ""}</div>
   <p style="color:var(--mut);font-size:13px;margin:4px 0 8px">${m.mes === "*" ? "Soma dos meses importados. " : ""}${m.arquivo ? "Arquivo " + esc(m.arquivo) + " · " : ""}${m.importado ? "importado em " + fmt(isoD(new Date(m.importado))) : ""}</p>
-  ${lojas.map(([l, q]) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}</span><b>${nf(q)}</b></div><div style="height:10px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / max * 100).toFixed(1)}%;background:var(--ocre);border-radius:6px"></div></div></div>`).join("")}
-  <p style="color:var(--mut);margin:14px 0 4px;font-weight:600">${m.mes === "*" ? "Faixas no período, da mais ouvida para a menos ouvida" : "Faixas no mês, da mais ouvida para a menos ouvida"} (${todasF.length})</p>${top.map((x, i) => `<div class="pd"><div style="width:26px;color:var(--mut)">${i + 1}</div><div style="flex:1"><div class="t">${esc(x.titulo)}</div><div style="color:var(--mut);font-size:13px">${esc(x.artista || "")}</div></div><b>${nf(x.qtd)}</b></div>`).join("")}${imp}`;
+  <p style="color:var(--mut);margin:6px 0 2px;font-weight:600">Plataformas de música</p>
+  ${lojas.map(([l, q]) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}</span><b>${nf(Math.round(q))}</b></div><div style="height:10px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / max * 100).toFixed(1)}%;background:var(--ocre);border-radius:6px"></div></div></div>`).join("")}
+  ${m.redes ? `<p style="color:var(--mut);margin:16px 0 2px;font-weight:600">Redes sociais: as músicas usadas em vídeos (${nf(Math.round(m.redes))})</p>` + Object.entries(m.lojasRedes || {}).sort((a, b) => b[1] - a[1]).map(([l, q]) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}</span><b>${nf(Math.round(q))}</b></div><div style="height:10px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / Math.max(...Object.values(m.lojasRedes)) * 100).toFixed(1)}%;background:var(--gold);border-radius:6px"></div></div></div>`).join("") : ""}
+  <p style="color:var(--mut);margin:14px 0 4px;font-weight:600">${m.mes === "*" ? "Faixas no período, da mais ouvida para a menos ouvida" : "Faixas no mês, da mais ouvida para a menos ouvida"} (${todasF.length})</p>${top.map((x, i) => `<div class="pd"><div style="width:26px;color:var(--mut)">${i + 1}</div><div style="flex:1"><div class="t">${esc(x.titulo)}</div><div style="color:var(--mut);font-size:13px">${esc(separaCreditos(x.artista).artista || x.artista || "")}${x.redes ? " · " + nf(Math.round(x.redes)) + " em vídeos nas redes" : ""}</div></div><b>${nf(Math.round(x.qtd))}</b></div>`).join("")}${imp}`;
 }
 const mesNome = k => { const [y, mm] = String(k).split("-"); return (["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"][+mm - 1] || k) + " de " + y; };
 function mesDe(v) {
@@ -751,18 +757,18 @@ document.addEventListener("change", async e => {
       if (hi < 0) continue;
       const H = rows[hi].map(c => norm(c));
       const idx = re => H.findIndex(h => re.test(h));
-      col = { titulo: idx(/^track title|^titulo da faixa|^track$|^title$|^titulo$/), isrc: idx(/^isrc/), artista: idx(/^artist|^artista/), loja: idx(/^store|^loja|^plataforma/), mes: idx(/transaction month|mes da transacao|^month|^mes/), qtd: idx(/^quant/), tipo: idx(/sale type|tipo de venda/) };
+      col = { titulo: idx(/^track title|^titulo da faixa|^track$|^title$|^titulo$/), isrc: idx(/^isrc/) >= 0 ? idx(/^isrc/) : idx(/^id$/), artista: idx(/^artist|^artista/), loja: idx(/^store|^loja|^plataforma/), mes: idx(/transaction month|mes da transacao|^month|^mes/), qtd: idx(/^quant/), tipo: idx(/sale type|tipo de venda/) };
       linhas = rows.slice(hi + 1); break;
     }
     if (!linhas || col.qtd < 0 || col.loja < 0) throw new Error("não achei as colunas Store e Quantity. Use o formato Detalhado.");
     const porMes = {};
     for (const r of linhas) {
       const q = +String(r[col.qtd]).replace(/[^\d.\-]/g, "") || 0; if (!q) continue;
-      const mes = mesDe(r[col.mes]) || "sem-mes"; const M = porMes[mes] ??= { mes, total: 0, lojas: {}, faixas: {} };
-      const loja = LOJA(r[col.loja]); const isrc = col.isrc >= 0 ? String(r[col.isrc]).toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
+      const mes = mesDe(r[col.mes]) || "sem-mes"; const M = porMes[mes] ??= { mes, total: 0, redes: 0, lojas: {}, lojasRedes: {}, faixas: {} };
+      const loja = LOJA(r[col.loja]); const rede = REDE(loja); const isrc = col.isrc >= 0 ? String(r[col.isrc]).toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
       const titulo = col.titulo >= 0 ? String(r[col.titulo]).trim() : ""; const k = isrc || chave(titulo) || "sem-titulo";
-      M.total += q; M.lojas[loja] = (M.lojas[loja] || 0) + q;
-      const F = M.faixas[k] ??= { titulo: titulo || isrc, isrc, artista: col.artista >= 0 ? String(r[col.artista]).trim() : "", qtd: 0 }; F.qtd += q;
+      if (rede) { M.redes += q; M.lojasRedes[loja] = (M.lojasRedes[loja] || 0) + q; } else { M.total += q; M.lojas[loja] = (M.lojas[loja] || 0) + q; }
+      const F = M.faixas[k] ??= { titulo: titulo || isrc, isrc, artista: col.artista >= 0 ? String(r[col.artista]).trim() : "", qtd: 0, redes: 0 }; if (rede) F.redes += q; else F.qtd += q;
     }
     const meses = Object.values(porMes); if (!meses.length) throw new Error("o relatório não tem linhas com quantidade.");
     for (const M of meses) {
@@ -994,11 +1000,16 @@ document.addEventListener("click", e => { if (e.target.id === "verTodasSt") { S.
 
 // Depois da importação: cada faixa do relatório que ainda não está no app entra no Catálogo (como lançada)
 function separaCreditos(txt) {
-  const per = [], wri = [];
-  String(txt || "").split(/\s*,\s*/).forEach(p => { const m = p.match(/^(.*?)\s*\((performer|writer|composer|featuring|primary|main)[^)]*\)\s*$/i);
-    if (!m) { if (p.trim()) per.push(p.trim()); return; } (/writer|composer/i.test(m[2]) ? wri : per).push(m[1].trim()); });
-  const uniq = a => [...new Set(a.filter(Boolean))];
-  return { artista: uniq(per).join(", "), compositor: uniq(wri).join(", ") };
+  const per = [], wri = [], outros = [];
+  String(txt || "").split(/\s*,\s*/).forEach(p => {
+    const m = p.match(/^(.*?)\s*\(([^)]+)\)\s*$/); const nome = (m ? m[1] : p).trim(), papel = (m ? m[2] : "performer").trim().toLowerCase();
+    if (!nome) return;
+    if (/writer|composer|compositor|lyricist|autor/.test(papel)) wri.push(nome);
+    else if (/performer|primary|main|featuring|interprete/.test(papel)) { if (norm(nome) !== "musicas que evangelizam") per.push(nome); }
+    else outros.push(nome + " (" + ({ musician: "músico", producer: "produção", mixer: "mixagem", "mastering engineer": "masterização", engineer: "técnico", arranger: "arranjo" }[papel] || papel) + ")");
+  });
+  const uniq = a => [...new Set(a)];
+  return { artista: uniq(per).join(", "), compositor: uniq(wri).join(", "), ficha: uniq(outros).join("\n") };
 }
 async function catalogoDoRelatorio(meses, arquivo) {
   const vistas = new Map();
@@ -1006,10 +1017,11 @@ async function catalogoDoRelatorio(meses, arquivo) {
   let n = 0;
   for (const x of vistas.values()) {
     const ex = S.faixas.find(f => (x.isrc && f.isrc === x.isrc) || chave(f.titulo) === chave(x.titulo));
-    if (ex) { if (x.isrc && !ex.isrc) await updateDoc(doc(fs, "faixas", ex.id), { isrc: x.isrc }).catch(() => {}); continue; }
     const c = separaCreditos(x.artista);
+    if (ex) { const up = {}; if (x.isrc && !ex.isrc) up.isrc = x.isrc; if (c.artista && !ex.artista) up.artista = c.artista; if (c.compositor && !ex.compositor) up.compositor = c.compositor; if (c.ficha && !ex.ficha) up.ficha = c.ficha;
+      if (Object.keys(up).length) { await updateDoc(doc(fs, "faixas", ex.id), up).catch(() => {}); pubVitrine(ex.id, { ...ex, ...up }); } continue; }
     const data = { titulo: x.titulo || x.isrc, artista: c.artista, compositor: c.compositor, isrc: x.isrc || "", etapa: 5, direitos: 2, frente: "", projeto: "Catálogo lançado",
-      tipo: "A confirmar", data: "", link: "", drive: "", letra: "", temas: [], arquivos: [], videos: [], ficha: "", plays: null, playsData: "", vitrine: false,
+      tipo: "A confirmar", data: "", link: "", drive: "", letra: "", temas: [], arquivos: [], videos: [], ficha: c.ficha, plays: null, playsData: "", vitrine: false,
       notas: "Entrou pelo relatório da ONErpm (" + arquivo + "). Completar data de lançamento, letra e temas.", origem: "onerpm", criado: Date.now() };
     const id = nid(); await setDoc(doc(fs, "faixas", id), data); pubVitrine(id, data); n++;
   }
