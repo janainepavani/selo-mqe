@@ -717,12 +717,12 @@ function streamsBox() {
   if (!m) return `<h2 class="frh">Streams por plataforma (ONErpm)</h2>${imp || `<p class="empty">Nenhum relatório importado ainda.</p>`}`;
   const lojas = Object.entries(m.lojas || {}).sort((a, b) => b[1] - a[1]), max = lojas[0]?.[1] || 1;
   const todasF = Object.values(m.faixas || {}).sort((a, b) => b.qtd - a.qtd);
-  const top = S.verTodasSt ? todasF : todasF.slice(0, 10);
+  const top = todasF;
   return `<h2 class="frh">Streams por plataforma (ONErpm)<span>${nf(m.total || 0)}</span></h2>
   <div class="bar" style="margin-top:8px"><select id="mesSt" aria-label="Mês do relatório">${M.length > 1 ? `<option value="*"${m.mes === "*" ? " selected" : ""}>Todos os meses (${M.length})</option>` : ""}${M.map(x => `<option value="${esc(x.mes)}"${x.mes === m.mes ? " selected" : ""}>${esc(mesNome(x.mes))}</option>`).join("")}</select>${S.canEdit ? `<button class="btn" data-apagast="${esc(m.mes)}" style="color:#b0263b${m.mes === "*" ? ";display:none" : ""}">Apagar este mês</button><button class="btn" data-apagast="*" style="color:#b0263b">Apagar todos os relatórios</button>` : ""}</div>
   <p style="color:var(--mut);font-size:13px;margin:4px 0 8px">${m.mes === "*" ? "Soma dos meses importados. " : ""}${m.arquivo ? "Arquivo " + esc(m.arquivo) + " · " : ""}${m.importado ? "importado em " + fmt(isoD(new Date(m.importado))) : ""}</p>
   ${lojas.map(([l, q]) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}</span><b>${nf(q)}</b></div><div style="height:10px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / max * 100).toFixed(1)}%;background:var(--ocre);border-radius:6px"></div></div></div>`).join("")}
-  <p style="color:var(--mut);margin:14px 0 4px;font-weight:600">${m.mes === "*" ? "Faixas mais ouvidas no período" : "Faixas mais ouvidas no mês"} (${todasF.length})</p>${top.map((x, i) => `<div class="pd"><div style="width:26px;color:var(--mut)">${i + 1}</div><div style="flex:1"><div class="t">${esc(x.titulo)}</div><div style="color:var(--mut);font-size:13px">${esc(x.artista || "")}</div></div><b>${nf(x.qtd)}</b></div>`).join("")}${todasF.length > 10 ? `<div class="acts" style="margin:8px 0"><button class="btn" id="verTodasSt">${S.verTodasSt ? "Mostrar só as 10 primeiras" : "Ver todas as " + todasF.length + " faixas"}</button></div>` : ""}${imp}`;
+  <p style="color:var(--mut);margin:14px 0 4px;font-weight:600">${m.mes === "*" ? "Faixas no período, da mais ouvida para a menos ouvida" : "Faixas no mês, da mais ouvida para a menos ouvida"} (${todasF.length})</p>${top.map((x, i) => `<div class="pd"><div style="width:26px;color:var(--mut)">${i + 1}</div><div style="flex:1"><div class="t">${esc(x.titulo)}</div><div style="color:var(--mut);font-size:13px">${esc(x.artista || "")}</div></div><b>${nf(x.qtd)}</b></div>`).join("")}${imp}`;
 }
 const mesNome = k => { const [y, mm] = String(k).split("-"); return (["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"][+mm - 1] || k) + " de " + y; };
 function mesDe(v) {
@@ -769,9 +769,10 @@ document.addEventListener("change", async e => {
       await setDoc(doc(fs, "streams", M.mes), { ...M, importado: Date.now(), arquivo: f.name });
       if (/^\d{4}-\d{2}$/.test(M.mes)) { const [y, mm] = M.mes.split("-").map(Number); const fim = isoD(new Date(y, mm, 0)); await setDoc(doc(fs, "nums", "onerpm-" + M.mes), { metrica: "streams_mes", data: fim, valor: Math.round(M.total), nota: "Relatório ONErpm" }); }
     }
+    const novas = await catalogoDoRelatorio(meses, f.name);
     S.mesSt = meses.map(m => m.mes).sort().pop();
     logAuto("Relatório da ONErpm importado: " + meses.map(m => mesNome(m.mes) + " (" + nf(Math.round(m.total)) + " streams)").join(", ") + ".");
-    toast("Relatório importado."); render();
+    toast("Relatório importado." + (novas ? " " + novas + (novas === 1 ? " faixa nova entrou" : " faixas novas entraram") + " no Catálogo." : "")); render();
   } catch (x) { msg("Não consegui importar: " + (x.message || x)); }
 });
 
@@ -983,9 +984,35 @@ document.addEventListener("click", async e => {
   try {
     for (const mes of meses) { await deleteDoc(doc(fs, "streams", mes)); await deleteDoc(doc(fs, "nums", "onerpm-" + mes)).catch(() => {}); }
     if (todos) for (const d of S.diario.filter(x => x.tipo === "auto" && /^Relatório da ONErpm importado/.test(x.texto || ""))) await deleteDoc(doc(fs, "diario", d.id)).catch(() => {});
+    if (todos) for (const fx of S.faixas.filter(x => x.origem === "onerpm" && !(x.letra || "").trim() && !(x.temas || []).length && !(x.arquivos || []).length && !(x.videos || []).length)) { await deleteDoc(doc(fs, "faixas", fx.id)).catch(() => {}); await deleteDoc(doc(fs, "vitrine", fx.id)).catch(() => {}); }
     S.mesSt = null;
     toast(todos ? "Todos os relatórios da ONErpm foram apagados." : mesNome(meses[0]) + " apagado.");
   } catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
 });
 
 document.addEventListener("click", e => { if (e.target.id === "verTodasSt") { S.verTodasSt = !S.verTodasSt; render(); } });
+
+// Depois da importação: cada faixa do relatório que ainda não está no app entra no Catálogo (como lançada)
+function separaCreditos(txt) {
+  const per = [], wri = [];
+  String(txt || "").split(/\s*,\s*/).forEach(p => { const m = p.match(/^(.*?)\s*\((performer|writer|composer|featuring|primary|main)[^)]*\)\s*$/i);
+    if (!m) { if (p.trim()) per.push(p.trim()); return; } (/writer|composer/i.test(m[2]) ? wri : per).push(m[1].trim()); });
+  const uniq = a => [...new Set(a.filter(Boolean))];
+  return { artista: uniq(per).join(", "), compositor: uniq(wri).join(", ") };
+}
+async function catalogoDoRelatorio(meses, arquivo) {
+  const vistas = new Map();
+  for (const M of meses) for (const x of Object.values(M.faixas || {})) { const k = x.isrc || chave(x.titulo); if (k && !vistas.has(k)) vistas.set(k, x); }
+  let n = 0;
+  for (const x of vistas.values()) {
+    const ex = S.faixas.find(f => (x.isrc && f.isrc === x.isrc) || chave(f.titulo) === chave(x.titulo));
+    if (ex) { if (x.isrc && !ex.isrc) await updateDoc(doc(fs, "faixas", ex.id), { isrc: x.isrc }).catch(() => {}); continue; }
+    const c = separaCreditos(x.artista);
+    const data = { titulo: x.titulo || x.isrc, artista: c.artista, compositor: c.compositor, isrc: x.isrc || "", etapa: 5, direitos: 2, frente: "", projeto: "Catálogo lançado",
+      tipo: "A confirmar", data: "", link: "", drive: "", letra: "", temas: [], arquivos: [], videos: [], ficha: "", plays: null, playsData: "", vitrine: false,
+      notas: "Entrou pelo relatório da ONErpm (" + arquivo + "). Completar data de lançamento, letra e temas.", origem: "onerpm", criado: Date.now() };
+    const id = nid(); await setDoc(doc(fs, "faixas", id), data); pubVitrine(id, data); n++;
+  }
+  if (n) logAuto(n + (n === 1 ? " faixa entrou" : " faixas entraram") + " no Catálogo pelo relatório da ONErpm.");
+  return n;
+}
