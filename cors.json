@@ -1,7 +1,12 @@
 [
   {
-    "origin": ["https://janainepavani.github.io"],
-    "method": ["GET"],
+    "origin": [
+      "https://selomqe.janainepavani.com",
+      "https://janainepavani.github.io"
+    ],
+    "method": [
+      "GET"
+    ],
     "maxAgeSeconds": 3600
   }
 ]
