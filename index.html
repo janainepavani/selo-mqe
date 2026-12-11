@@ -122,6 +122,28 @@ body.out .rule,body.out .fr,body.out .tabs,body.out #sum,body.out .quem{display:
 .pd .acts{margin-top:8px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(20px);background:var(--vin);color:#fff;padding:12px 18px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;z-index:30;max-width:90vw}
 .toast.on{opacity:1;transform:translateX(-50%)}
+.rel{max-width:820px;margin:0 auto}
+.rel-cab{display:flex;gap:18px;align-items:center;background:#163828;color:#fff;border-radius:14px;padding:18px 22px}
+.rel-cab img{height:54px;width:auto}.rel-t{font-size:24px;font-weight:700;line-height:1.1}
+.rel-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.rel-kpi div{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card)}
+.rel-kpi b{display:block;font-size:30px;line-height:1;color:var(--mid)}.rel-kpi span{font-size:13px;color:var(--mut)}
+@media(max-width:600px){.rel-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rel-h{font-size:18px;margin:22px 0 6px;padding-bottom:4px;border-bottom:2px solid var(--ocre);color:var(--mid)}
+.rel-l{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}.rel-l span{flex:none;width:92px;color:var(--mut);font-size:14px}.rel-l p{margin:0;white-space:pre-wrap}
+.rel-v{color:var(--mut);margin:6px 0}
+.rel-tb{width:100%;border-collapse:collapse;font-size:15px}.rel-tb th,.rel-tb td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}.rel-tb .r{text-align:right;white-space:nowrap}
+.rel-pe{margin-top:26px;font-size:12px;color:var(--mut);border-top:1px solid var(--line);padding-top:8px}
+@media print{
+  @page{size:A4;margin:14mm}
+  :root{color-scheme:light}
+  body{background:#fff!important;color:#1F2A24!important;font-size:12pt}
+  .top,.tabs,.noprint,#toast,.sheet{display:none!important}
+  main{padding:0!important}.wrap{padding:0!important;max-width:none}
+  .rel-cab{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .rel-kpi div{background:#f4f9f1!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .rel-h,.rel-l,.rel-tb tr{break-inside:avoid}
+}
 </style>
 <main class="wrap" id="main"><p class="empty">Abrindo o app do selo…</p></main>
 

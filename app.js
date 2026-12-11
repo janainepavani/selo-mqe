@@ -180,13 +180,13 @@ function render(){
   $("tabEq").hidden=!S.isAdmin;
   if(!S.ok)return;
   const ae=document.activeElement,keepQ=ae&&ae.id==="q",pos=keepQ?ae.selectionStart:0;
-  $("main").innerHTML=({faixas,calendario,pendencias,numeros,equipe,diario,catalogo})[S.view]();
+  $("main").innerHTML=({faixas,calendario,pendencias,numeros,equipe,diario,catalogo,relatorio})[S.view]();
   if(keepQ){const q=$("q");q.focus();q.setSelectionRange(pos,pos)}
   if(S.view==="numeros"){ro.disconnect();ro.observe($("chart"));chart()}
   $("projs").innerHTML=[...new Set(S.faixas.map(f=>f.projeto).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join("");
 }
 
-function route(){const h=location.hash.slice(1);S.view=(["faixas","catalogo","calendario","pendencias","numeros","diario"].includes(h)||(h==="equipe"&&S.isAdmin))?h:"faixas";render()}
+function route(){const h=location.hash.slice(1);S.view=(["faixas","catalogo","calendario","pendencias","numeros","diario","relatorio"].includes(h)||(h==="equipe"&&S.isAdmin))?h:"faixas";render()}
 addEventListener("hashchange",route);
 
 function openSheet(f){
@@ -521,11 +521,12 @@ function diario() {
     <div class="f"><label for="dTexto">O que aconteceu no selo</label><textarea id="dTexto" placeholder="Toque em Falar e conte o que foi feito: reuniões, decisões, conversas, avanços."></textarea></div>
     <div class="bar">${SR ? `<button type="button" class="btn" id="dFalar">Falar</button>` : ""}<input id="dData" type="date" value="${hoje()}" aria-label="Data" style="flex:0 1 170px"><button class="btn pri">Salvar no diário</button></div>
     <p id="dMsg" style="color:var(--mut);margin:0;font-size:14px">${SR ? "" : "Neste navegador, use o microfone do teclado para ditar."}</p></form>` : "";
+  if (!g[isoD(semanaDe(hoje()))]) g[isoD(semanaDe(hoje()))] = [];
   return form + (Object.keys(g).length ? Object.keys(g).sort().reverse().map(k => {
     const ini = new Date(k + "T12:00"), fim = new Date(ini); fim.setDate(fim.getDate() + 6);
     const L = g[k];
     return `<section class="grp"><h2 class="frh">Semana de ${fmt(k)} a ${fmt(isoD(fim))}<span>${L.length}</span></h2>
-      <div class="acts" style="margin:8px 0"><button class="btn" data-copia="${k}">Copiar relatório da semana</button></div>` +
+      <div class="acts" style="margin:8px 0"><button class="btn pri" data-rel="${k}">Relatório em PDF</button><button class="btn" data-copia="${k}">Copiar texto da semana</button></div>` +
       L.map(e => { const d = new Date((e.data || hoje()) + "T12:00");
         return `<div class="pd"${e.tipo === "auto" ? ' style="opacity:.75"' : ""}><div class="dt" style="flex:none;width:58px;font-weight:700;color:var(--ocre)">${DIAS[d.getDay()]} ${d.getDate()}</div><div><div class="t" style="white-space:pre-wrap;font-weight:${e.tipo === "auto" ? 400 : 600}">${esc(e.texto)}</div><div style="color:var(--mut);font-size:13px">${e.tipo === "auto" ? "Registro automático" : esc((e.autor || "").split("@")[0])}</div></div>${S.canEdit ? `<button class="x ed" data-drm="${esc(e.id)}" aria-label="Excluir do diário">✕</button>` : ""}</div>`; }).join("") + `</section>`;
   }).join("") : `<p class="empty">O diário ainda está vazio. Conte o que aconteceu hoje no selo.</p>`);
@@ -726,3 +727,51 @@ document.addEventListener("change", async e => {
     toast("Relatório importado."); render();
   } catch (x) { msg("Não consegui importar: " + (x.message || x)); }
 });
+
+
+// ---------- Relatório semanal (página pronta para salvar em PDF) ----------
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-rel]"); if (b) { S.semRel = b.dataset.rel; location.hash = "relatorio"; if (S.view === "relatorio") render(); return; }
+  const n = e.target.closest("[data-relnav]"); if (n) { const d = new Date((S.semRel || isoD(semanaDe(hoje()))) + "T12:00"); d.setDate(d.getDate() + 7 * +n.dataset.relnav); S.semRel = isoD(d); render(); scrollTo(0, 0); return; }
+  if (e.target.id === "relPdf") { document.title = "Relatorio semanal selo MQE " + (S.semRel || ""); window.print(); setTimeout(() => document.title = "Selo Músicas que Evangelizam", 1500); }
+});
+function relatorio() {
+  const k = S.semRel || isoD(semanaDe(hoje())), fimD = new Date(k + "T12:00"); fimD.setDate(fimD.getDate() + 6); const fim = isoD(fimD);
+  const na = x => x >= k && x <= fim;
+  const D = S.diario.filter(x => na(x.data || "")).sort((a, b) => (a.data || "").localeCompare(b.data || "") || (a.criado || 0) - (b.criado || 0));
+  const falas = D.filter(x => x.tipo !== "auto"), autos = D.filter(x => x.tipo === "auto");
+  const dia = iso => { const d = new Date(iso + "T12:00"); return DIAS[d.getDay()] + " " + d.getDate(); };
+  const lanc = S.faixas.filter(f => f.data && na(f.data));
+  const prox = S.faixas.filter(f => f.data && f.data > fim && +f.etapa < 5).sort((a, b) => a.data.localeCompare(b.data)).slice(0, 8);
+  const etapas = ETAPAS.map((e, i) => [e, S.faixas.filter(f => +f.etapa === i).length]);
+  const concl = autos.filter(x => /^Pendência concluída/.test(x.texto)).length;
+  const abertas = S.pend.filter(p => !p.feito).sort((a, b) => (a.prazo || "9").localeCompare(b.prazo || "9"));
+  const nums = METS.map(m => { const L = recs(m.k); const u = L.filter(n => n.data <= fim).pop(), a = L.filter(n => n.data < k).pop(); return u ? { n: m.n, v: u.v, d: u.data, dif: a && a !== u ? u.v - a.v : null } : null; }).filter(Boolean);
+  const st = S.streams.slice().sort((a, b) => b.mes.localeCompare(a.mes))[0];
+  const porFrente = FR().map(fr => [fr.nome, S.faixas.filter(f => f.frente === fr.id).length]).filter(x => x[1]);
+  return `<div class="rel">
+  <div class="noprint bar" style="margin-bottom:14px"><button class="btn" data-relnav="-1">Semana anterior</button><button class="btn" data-relnav="1">Próxima semana</button><button class="btn pri" id="relPdf">Salvar em PDF</button><a class="btn" href="#diario" style="text-decoration:none;display:inline-flex;align-items:center">Voltar ao diário</a></div>
+  <div class="rel-cab"><img src="logo.png" alt="Músicas que Evangelizam"><div><div class="rel-t">Relatório semanal</div><div>${fmt(k)} a ${fmt(fim)}</div></div></div>
+  <div class="rel-kpi">
+    <div><b>${falas.length}</b><span>registros no diário</span></div>
+    <div><b>${autos.filter(x => /passou para|Nova faixa/.test(x.texto)).length}</b><span>movimentos de faixas</span></div>
+    <div><b>${lanc.length}</b><span>lançamentos na semana</span></div>
+    <div><b>${concl}</b><span>pendências concluídas</span></div>
+  </div>
+  <h2 class="rel-h">O que foi feito</h2>
+  ${falas.map(x => `<div class="rel-l"><span>${dia(x.data)}</span><p>${esc(x.texto)}</p></div>`).join("") || `<p class="rel-v">Nenhum registro falado nesta semana.</p>`}
+  ${lanc.length ? `<h2 class="rel-h">Lançamentos da semana</h2>${lanc.map(f => `<div class="rel-l"><span>${dia(f.data)}</span><p><b>${esc(f.titulo)}</b>${f.artista ? " · " + esc(f.artista) : ""}</p></div>`).join("")}` : ""}
+  <h2 class="rel-h">Números</h2>
+  ${nums.length ? `<table class="rel-tb"><thead><tr><th>Métrica</th><th>Valor</th><th>Na semana</th><th>Data</th></tr></thead><tbody>${nums.map(n => `<tr><td>${esc(n.n)}</td><td class="r">${nf(n.v)}</td><td class="r">${n.dif === null ? "–" : (n.dif >= 0 ? "+" : "") + nf(n.dif)}</td><td>${fmt(n.d)}</td></tr>`).join("")}</tbody></table>` : `<p class="rel-v">Nenhum número registrado até esta semana.</p>`}
+  ${st ? `<p class="rel-v">Último relatório da ONErpm (${esc(mesNome(st.mes))}): ${nf(Math.round(st.total || 0))} streams. ${Object.entries(st.lojas || {}).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([l, q]) => esc(l) + " " + nf(Math.round(q))).join(" · ")}</p>` : ""}
+  <h2 class="rel-h">Onde estão as faixas</h2>
+  <table class="rel-tb"><tbody>${etapas.map(([e, n]) => `<tr><td>${e}</td><td class="r">${n}</td></tr>`).join("")}</tbody></table>
+  ${porFrente.length ? `<p class="rel-v">Por frente: ${porFrente.map(([n, q]) => esc(n) + " " + q).join(" · ")}</p>` : ""}
+  ${prox.length ? `<h2 class="rel-h">Próximos lançamentos</h2>${prox.map(f => `<div class="rel-l"><span>${fmt(f.data)}</span><p><b>${esc(f.titulo)}</b>${f.artista ? " · " + esc(f.artista) : ""} · ${ETAPAS[+f.etapa]}</p></div>`).join("")}` : ""}
+  <h2 class="rel-h">Movimento no app</h2>
+  ${autos.map(x => `<div class="rel-l"><span>${dia(x.data)}</span><p>${esc(x.texto)}</p></div>`).join("") || `<p class="rel-v">Sem movimento registrado.</p>`}
+  <h2 class="rel-h">Pendências abertas (${abertas.length})</h2>
+  ${abertas.map(p => `<div class="rel-l"><span>${esc(p.area || "")}</span><p>${esc(p.texto)}${p.prazo ? " · até " + fmt(p.prazo) : ""}</p></div>`).join("") || `<p class="rel-v">Nenhuma.</p>`}
+  <div class="rel-pe">Janaine Pavani · Diretora artística · Selo Músicas que Evangelizam · gerado em ${fmt(hoje())}</div>
+  </div>`;
+}
