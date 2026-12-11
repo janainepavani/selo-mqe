@@ -57,7 +57,7 @@ const db = {
 const ETAPAS=["Origem","Curadoria","Pós-produção","Aprovação","Preparação","Lançado"];
 const DIR=["Pendente","Em liberação","Liberado"];
 const MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
-const S={temas:[],tema:"",temasEd:null,canEdit:false,isAdmin:false,users:[],allowed:[],met:"spotify_ouvintes",faixas:[],pend:[],nums:[],frentes:[],fr:"",frEdit:null,etapa:-1,q:"",view:"faixas",ok:false};
+const S={diario:[],printRes:null,temas:[],tema:"",temasEd:null,canEdit:false,isAdmin:false,users:[],allowed:[],met:"spotify_ouvintes",faixas:[],pend:[],nums:[],frentes:[],fr:"",frEdit:null,etapa:-1,q:"",view:"faixas",ok:false};
 try{S.fr=localStorage.getItem("selo-frente")||""}catch(e){}
 const FR=()=>S.frentes.slice().sort((a,b)=>(a.ordem??99)-(b.ordem??99)||(a.nome||"").localeCompare(b.nome||"","pt"));
 const frNome=id=>(S.frentes.find(f=>f.id===id)||{}).nome||"Sem frente";
@@ -151,7 +151,7 @@ function numeros(){
   const L=recs(S.met);
   return grupos+`<section class="det"><h2 class="frh">${esc(mNome(S.met))}<span>${L.length} registros</span></h2>`+
   `<div class="fig"><svg id="chart" role="img" aria-label="Evolução de ${esc(mNome(S.met))}"></svg></div>`+
-  `<form class="bar ed" id="nform"><select id="nMet" aria-label="Métrica">${METS.map(m=>`<option value="${m.k}"${m.k===S.met?" selected":""}>${esc(m.n)}</option>`).join("")}</select><input id="nData" type="date" required aria-label="Data" style="flex:0 1 170px" value="${hoje()}"><input id="nOuv" type="number" min="0" placeholder="Valor" required aria-label="Valor" style="flex:0 1 140px"><input id="nNota" placeholder="Nota (ex.: depois do lançamento X)" aria-label="Nota"><button class="btn pri">Registrar</button></form>`+
+  printBox()+`<form class="bar ed" id="nform"><select id="nMet" aria-label="Métrica">${METS.map(m=>`<option value="${m.k}"${m.k===S.met?" selected":""}>${esc(m.n)}</option>`).join("")}</select><input id="nData" type="date" required aria-label="Data" style="flex:0 1 170px" value="${hoje()}"><input id="nOuv" type="number" min="0" placeholder="Valor" required aria-label="Valor" style="flex:0 1 140px"><input id="nNota" placeholder="Nota (ex.: depois do lançamento X)" aria-label="Nota"><button class="btn pri">Registrar</button></form>`+
   `${L.slice().reverse().map(n=>`<div class="pd"><div><div class="t">${nf(n.v)}</div><div style="color:var(--mut);font-size:14px">${esc([fmt(n.data),n.nota].filter(Boolean).join(" · "))}</div></div><button class="x ed" data-nrm="${esc(n.id)}" aria-label="Excluir registro">✕</button></div>`).join("")||'<p class="empty">Nenhum registro desta métrica ainda.</p>'}</section>`;
 }
 
@@ -180,13 +180,13 @@ function render(){
   $("tabEq").hidden=!S.isAdmin;
   if(!S.ok)return;
   const ae=document.activeElement,keepQ=ae&&ae.id==="q",pos=keepQ?ae.selectionStart:0;
-  $("main").innerHTML=({faixas,calendario,pendencias,numeros,equipe})[S.view]();
+  $("main").innerHTML=({faixas,calendario,pendencias,numeros,equipe,diario})[S.view]();
   if(keepQ){const q=$("q");q.focus();q.setSelectionRange(pos,pos)}
   if(S.view==="numeros"){ro.disconnect();ro.observe($("chart"));chart()}
   $("projs").innerHTML=[...new Set(S.faixas.map(f=>f.projeto).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join("");
 }
 
-function route(){const h=location.hash.slice(1);S.view=(["faixas","calendario","pendencias","numeros"].includes(h)||(h==="equipe"&&S.isAdmin))?h:"faixas";render()}
+function route(){const h=location.hash.slice(1);S.view=(["faixas","calendario","pendencias","numeros","diario"].includes(h)||(h==="equipe"&&S.isAdmin))?h:"faixas";render()}
 addEventListener("hashchange",route);
 
 function openSheet(f){
@@ -217,7 +217,7 @@ $("form").onsubmit=async e=>{
   const id=editId||nid(),old=S.faixas.find(f=>f.id===id);
   const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),letra:$("fLetra").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now()};
   close();
-  try{await db.doc("faixas/"+id).set(data)}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
+  try{await db.doc("faixas/"+id).set(data);if(!old)logAuto("Nova faixa: "+data.titulo+(data.projeto?" ("+data.projeto+")":""));else if(+old.etapa!==data.etapa)logAuto(data.titulo+" passou para "+ETAPAS[data.etapa]+".");else if(+old.direitos!==data.direitos)logAuto(data.titulo+": direitos agora "+DIR[data.direitos].toLowerCase()+".")}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
 };
 $("fDel").onclick=async()=>{
   if(!S.canEdit)return;
@@ -245,7 +245,7 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("change",async e=>{
   const id=e.target.dataset?.ck;
-  if(id&&db&&S.canEdit){await db.doc("pend/"+id).update({feito:e.target.checked}).catch(()=>{})}
+  if(id&&db&&S.canEdit){await db.doc("pend/"+id).update({feito:e.target.checked}).catch(()=>{});const p=S.pend.find(x=>x.id===id);if(p&&e.target.checked)logAuto("Pendência concluída: "+p.texto)}
 });
 document.addEventListener("input",e=>{if(e.target.id==="q"){S.q=e.target.value;render()}});
 document.addEventListener("change",e=>{if(e.target.id==="temaF"){S.tema=e.target.value;render()}});
@@ -255,7 +255,7 @@ document.addEventListener("submit",async e=>{
     if(d.texto)await db.doc("pend/"+nid()).set(d).catch(()=>{})}
   if(e.target.id==="nform"){e.preventDefault();if(!db||!S.canEdit)return;
     const d={metrica:$("nMet").value,data:$("nData").value,valor:+$("nOuv").value,nota:$("nNota").value.trim()};S.met=d.metrica;
-    if(d.data)await db.doc("nums/"+nid()).set(d).catch(()=>{})}
+    if(d.data){await db.doc("nums/"+nid()).set(d).catch(()=>{});logAuto("Número registrado: "+mNome(d.metrica)+", "+nf(d.valor)+".")}}
 });
 
 
@@ -360,6 +360,7 @@ async function entrar(user) {
   let got = 0; const ready = () => { if (++got >= 4) S.ok = true; render(); };
   const sub = (col, key) => { let first = true; subs.push(onSnapshot(collection(fs, col), s => { S[key] = s.docs.map(d => ({ id: d.id, ...d.data() })); if (first) { first = false; ready(); } else render(); }, () => { if (first) { first = false; ready(); } })); };
   sub("faixas", "faixas"); sub("pend", "pend"); sub("nums", "nums"); sub("frentes", "frentes");
+  subs.push(onSnapshot(collection(fs, "diario"), s => { S.diario = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "diario" && S.ok && !diarioDigitando()) render(); }, () => {}));
   subs.push(onSnapshot(collection(fs, "temas"), s => { S.temas = s.docs.map(d => ({ id: d.id, ...d.data() })); if (!S.temasEd && S.ok) render(); }, () => {}));
   if (S.isAdmin) {
     subs.push(onSnapshot(collection(fs, "users"), s => { S.users = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "equipe") render(); }));
@@ -406,7 +407,7 @@ document.addEventListener("change", async e => {
       const url = await getDownloadURL(task.snapshot.ref);
       const f = S.faixas.find(x => x.id === id);
       await updateDoc(doc(fs, "faixas", id), { arquivos: [...(f?.arquivos || []), { nome: file.name, tipo, path, url, tam: file.size }] });
-      toast("Áudio enviado.");
+      toast("Áudio enviado."); logAuto("Áudio enviado: " + (f?.titulo || "") + " (" + (TIPO[tipo] || "") + ").");
     });
 });
 document.addEventListener("click", async e => {
@@ -499,4 +500,132 @@ document.addEventListener("click", async e => {
       m(n ? n + (n === 1 ? " faixa ganhou" : " faixas ganharam") + " temas novos." : "Nenhum tema novo para marcar.");
     }
   } catch (x) { m("Não deu certo: " + (x.code || x.message)); }
+});
+
+
+// ---------- Diário: linha do tempo falada e relatório da semana ----------
+function logAuto(texto) {
+  if (!S.canEdit) return;
+  setDoc(doc(fs, "diario", nid()), { data: hoje(), texto, tipo: "auto", autor: (auth.currentUser?.email || "").toLowerCase(), criado: Date.now() }).catch(() => {});
+}
+const diarioDigitando = () => document.activeElement?.id === "dTexto" || !!rec;
+const semanaDe = iso => { const d = new Date(iso + "T12:00"); const dw = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dw); return d; };
+const isoD = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+function diario() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const g = {};
+  S.diario.slice().sort((a, b) => (b.data || "").localeCompare(a.data || "") || (b.criado || 0) - (a.criado || 0)).forEach(e => { const k = isoD(semanaDe(e.data || hoje())); (g[k] ??= []).push(e); });
+  const form = S.canEdit ? `<form id="dform" class="ed" style="margin-bottom:8px">
+    <div class="f"><label for="dTexto">O que aconteceu no selo</label><textarea id="dTexto" placeholder="Toque em Falar e conte o que foi feito: reuniões, decisões, conversas, avanços."></textarea></div>
+    <div class="bar">${SR ? `<button type="button" class="btn" id="dFalar">Falar</button>` : ""}<input id="dData" type="date" value="${hoje()}" aria-label="Data" style="flex:0 1 170px"><button class="btn pri">Salvar no diário</button></div>
+    <p id="dMsg" style="color:var(--mut);margin:0;font-size:14px">${SR ? "" : "Neste navegador, use o microfone do teclado para ditar."}</p></form>` : "";
+  return form + (Object.keys(g).length ? Object.keys(g).sort().reverse().map(k => {
+    const ini = new Date(k + "T12:00"), fim = new Date(ini); fim.setDate(fim.getDate() + 6);
+    const L = g[k];
+    return `<section class="grp"><h2 class="frh">Semana de ${fmt(k)} a ${fmt(isoD(fim))}<span>${L.length}</span></h2>
+      <div class="acts" style="margin:8px 0"><button class="btn" data-copia="${k}">Copiar relatório da semana</button></div>` +
+      L.map(e => { const d = new Date((e.data || hoje()) + "T12:00");
+        return `<div class="pd"${e.tipo === "auto" ? ' style="opacity:.75"' : ""}><div class="dt" style="flex:none;width:58px;font-weight:700;color:var(--ocre)">${DIAS[d.getDay()]} ${d.getDate()}</div><div><div class="t" style="white-space:pre-wrap;font-weight:${e.tipo === "auto" ? 400 : 600}">${esc(e.texto)}</div><div style="color:var(--mut);font-size:13px">${e.tipo === "auto" ? "Registro automático" : esc((e.autor || "").split("@")[0])}</div></div>${S.canEdit ? `<button class="x ed" data-drm="${esc(e.id)}" aria-label="Excluir do diário">✕</button>` : ""}</div>`; }).join("") + `</section>`;
+  }).join("") : `<p class="empty">O diário ainda está vazio. Conte o que aconteceu hoje no selo.</p>`);
+}
+let rec = null;
+document.addEventListener("click", async e => {
+  if (e.target.id === "dFalar") {
+    if (rec) { rec.stop(); return; }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition; rec = new SR();
+    rec.lang = "pt-BR"; rec.continuous = true; rec.interimResults = true;
+    const T = $("dTexto"), base = T.value.trim() ? T.value.trim() + " " : ""; let fin = "";
+    rec.onresult = ev => { let tmp = ""; for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) fin += r[0].transcript.trim() + " "; else tmp += r[0].transcript; } T.value = base + fin + tmp; };
+    rec.onend = () => { rec = null; const b = $("dFalar"); if (b) { b.textContent = "Falar"; b.classList.remove("pri"); } $("dMsg").textContent = "Confira o texto e toque em Salvar no diário."; };
+    rec.onerror = ev => { $("dMsg").textContent = ev.error === "not-allowed" ? "Libere o microfone para este site nas configurações do navegador." : "O microfone parou (" + ev.error + "). Toque em Falar de novo."; };
+    rec.start(); e.target.textContent = "Parar"; e.target.classList.add("pri"); $("dMsg").textContent = "Ouvindo… fale à vontade e toque em Parar quando terminar.";
+    return;
+  }
+  const rm = e.target.closest("[data-drm]");
+  if (rm && S.canEdit) { if (rm.dataset.arm !== "1") { rm.dataset.arm = "1"; rm.textContent = "Excluir?"; return; } await deleteDoc(doc(fs, "diario", rm.dataset.drm)).catch(() => {}); return; }
+  const cp = e.target.closest("[data-copia]");
+  if (cp) {
+    const k = cp.dataset.copia, fim = new Date(k + "T12:00"); fim.setDate(fim.getDate() + 6);
+    const L = S.diario.filter(x => isoD(semanaDe(x.data || hoje())) === k).sort((a, b) => (a.data || "").localeCompare(b.data || "") || (a.criado || 0) - (b.criado || 0));
+    const linha = x => { const d = new Date(x.data + "T12:00"); return "- " + DIAS[d.getDay()] + " " + d.getDate() + ": " + x.texto.replace(/\s+/g, " ").trim(); };
+    const txt = `Selo Músicas que Evangelizam\nRelatório da semana de ${fmt(k)} a ${fmt(isoD(fim))}\n\nO que foi feito\n${L.filter(x => x.tipo !== "auto").map(linha).join("\n") || "- (sem registros)"}\n\nMovimento no app\n${L.filter(x => x.tipo === "auto").map(linha).join("\n") || "- (sem movimento)"}\n`;
+    try { await navigator.clipboard.writeText(txt); toast("Relatório copiado. É só colar no e-mail ou no WhatsApp."); } catch (x) { toast("Não consegui copiar automaticamente."); }
+  }
+});
+document.addEventListener("submit", async e => {
+  if (e.target.id !== "dform") return; e.preventDefault(); if (!S.canEdit) return;
+  if (rec) rec.stop();
+  const texto = $("dTexto").value.trim(); if (!texto) return;
+  await setDoc(doc(fs, "diario", nid()), { data: $("dData").value || hoje(), texto, tipo: "fala", autor: (auth.currentUser?.email || "").toLowerCase(), criado: Date.now() }).catch(x => toast("Não deu certo: " + x.code));
+  $("dTexto").value = ""; $("dTexto").blur(); toast("Salvo no diário."); render();
+});
+
+// ---------- Números a partir de prints (leitura do texto da imagem no navegador) ----------
+const PLAT = {
+  spotify: { n: "Spotify", m: [["spotify_ouvintes", ["ouvintes mensais", "ouvintes", "monthly listeners", "listeners"]], ["spotify_seg", ["seguidores", "followers"]], ["streams_mes", ["streams", "reproducoes"]]] },
+  instagram: { n: "Instagram", m: [["ig_seg", ["seguidores", "followers"]], ["ig_alcance", ["contas alcancadas", "alcance", "accounts reached", "reach"]]] },
+  youtube: { n: "YouTube", m: [["yt_insc", ["inscritos", "subscribers"]], ["yt_views", ["visualizacoes", "views"]]] },
+  outros: { n: "Apple Music ou Deezer", m: [["apple_plays", ["plays", "reproducoes"]], ["deezer_fas", ["fas", "fans"]]] }
+};
+// "4.499", "4,499", "6,2 mil", "6.2K", "1,3 mi" viram números (com a posição na linha)
+function lerNumeros(linha) {
+  const out = []; const re = /(\d{1,3}(?:[.,\s]\d{3})+|\d+(?:[.,]\d+)?)\s*(mil|mi|milhoes|milhao|k|m|bi)?(?![a-z0-9])/gi; let m;
+  while ((m = re.exec(linha))) {
+    const suf = (m[2] || "").toLowerCase(); let v;
+    if (suf) { v = parseFloat(m[1].replace(/\s/g, "").replace(",", ".")) * ({ mil: 1e3, k: 1e3, mi: 1e6, m: 1e6, milhoes: 1e6, milhao: 1e6, bi: 1e9 })[suf]; }
+    else v = /^\d{1,3}([.,\s]\d{3})+$/.test(m[1]) ? +m[1].replace(/[.,\s]/g, "") : parseFloat(m[1].replace(",", "."));
+    if (isFinite(v)) out.push({ v: Math.round(v), ini: m.index, fim: m.index + m[0].length });
+  }
+  return out;
+}
+const soNumero = l => /^[\d.,\s]+(mil|mi|milhoes|milhao|k|m|bi)?$/i.test((l || "").trim());
+function achaMetricas(texto, plat) {
+  const L = texto.split(/\n+/).map(x => norm(x).trim()).filter(Boolean), res = [];
+  for (const [k, words] of PLAT[plat].m) {
+    let v = null;
+    for (let i = 0; i < L.length && v === null; i++) {
+      const w = words.find(w => L[i].includes(w)); if (!w) continue;
+      const p = L[i].indexOf(w), nums = lerNumeros(L[i]);
+      if (nums.length) { // na mesma linha: o número mais perto da palavra
+        const dist = n => n.fim <= p ? p - n.fim : n.ini >= p + w.length ? n.ini - (p + w.length) : 0;
+        v = nums.slice().sort((x, y) => dist(x) - dist(y))[0].v;
+      } else if (soNumero(L[i + 1])) v = lerNumeros(L[i + 1])[0]?.v ?? null;
+      else if (soNumero(L[i - 1])) v = lerNumeros(L[i - 1])[0]?.v ?? null;
+    }
+    if (v !== null) res.push({ k, v, on: true });
+  }
+  return res;
+}
+function printBox() {
+  if (!S.canEdit) return "";
+  const R = S.printRes;
+  return `<div class="note ed"><b>Atualizar pelo print</b><p style="color:var(--mut);margin:4px 0 8px">Mande o print da tela do Spotify for Artists, do Instagram ou do YouTube. O app lê os números e você confere antes de registrar.</p>
+  <div class="up"><select id="pPlat" aria-label="De onde é o print">${Object.entries(PLAT).map(([k, p]) => `<option value="${k}"${S.plat === k ? " selected" : ""}>${p.n}</option>`).join("")}</select><label class="btn pri">Escolher print<input type="file" id="pFile" accept="image/*" hidden></label><span id="pMsg" style="color:var(--mut);font-size:14px"></span></div>` +
+  (R ? (R.length ? `<div style="margin-top:10px">${R.map((r, i) => `<div class="pd"><input type="checkbox" data-pon="${i}" ${r.on ? "checked" : ""} aria-label="Registrar ${esc(mNome(r.k))}"><div style="flex:1"><div class="t">${esc(mNome(r.k))}</div></div><input type="number" data-pv="${i}" value="${r.v}" aria-label="Valor" style="width:130px;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:4px 8px"></div>`).join("")}<div class="bar" style="margin-top:8px"><input id="pData" type="date" value="${hoje()}" aria-label="Data do print" style="flex:0 1 170px"><button class="btn pri" id="pSalvar">Registrar</button><button class="btn" id="pLimpar">Cancelar</button></div></div>` : `<p style="margin:8px 0 0">Não achei números conhecidos nesse print. Confira se escolheu a plataforma certa, ou registre à mão abaixo.</p>`) : "") + `</div>`;
+}
+let ocrP = null;
+document.addEventListener("change", async e => {
+  if (e.target.id === "pPlat") { S.plat = e.target.value; return; }
+  if (e.target.dataset?.pon !== undefined && S.printRes) { S.printRes[+e.target.dataset.pon].on = e.target.checked; return; }
+  if (e.target.dataset?.pv !== undefined && S.printRes) { S.printRes[+e.target.dataset.pv].v = +e.target.value; return; }
+  if (e.target.id !== "pFile" || !S.canEdit) return;
+  const f = e.target.files[0]; if (!f) return; const plat = $("pPlat").value; S.plat = plat;
+  const msg = t => { const el = $("pMsg"); if (el) el.textContent = t; };
+  try {
+    msg("Lendo o print… na primeira vez demora um pouco mais.");
+    if (!ocrP) ocrP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+    await ocrP;
+    const r = await window.Tesseract.recognize(f, "por+eng");
+    S.printRes = achaMetricas(r.data.text || "", plat); render();
+  } catch (x) { ocrP = null; msg("Não consegui ler o print: " + (x.message || x)); }
+});
+document.addEventListener("click", async e => {
+  if (e.target.id === "pLimpar") { S.printRes = null; render(); }
+  if (e.target.id === "pSalvar" && S.canEdit && S.printRes) {
+    const data = $("pData").value || hoje(), sel = S.printRes.filter(r => r.on && r.v > 0);
+    for (const r of sel) await setDoc(doc(fs, "nums", nid()), { metrica: r.k, data, valor: r.v, nota: "Lido do print" });
+    if (sel.length) logAuto("Números atualizados pelo print: " + sel.map(r => mNome(r.k) + " " + nf(r.v)).join("; ") + ".");
+    S.printRes = null; if (sel[0]) S.met = sel[0].k; toast(sel.length + (sel.length === 1 ? " número registrado." : " números registrados.")); render();
+  }
 });
