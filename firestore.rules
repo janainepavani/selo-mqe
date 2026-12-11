@@ -17,7 +17,7 @@ service cloud.firestore {
     function isTeam() { return isAdmin() || (isMember() && role() in ['editor', 'leitor']); }
     function isPartner() { return isMember() && role() == 'parceiro'; }
 
-    // Quem pode entrar: allowed/{email} com role 'editor' ou 'leitor'
+    // Quem pode entrar: allowed/{email} com role 'editor', 'leitor' ou 'parceiro'
     match /allowed/{email} {
       allow read: if isAdmin() || (signedIn() && email == myEmail());
       allow write: if isAdmin();
@@ -36,17 +36,6 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Aprovação do artista: quem tem o link (código longo e aleatório) abre sem conta e só pode responder uma vez
-    match /aprovacoes/{tok} {
-      allow get: if true;
-      allow update: if resource.data.status == 'enviado'
-        && request.resource.data.status in ['aprovado', 'ajustes']
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'nomeResp', 'comentario', 'itens', 'respondidoEm'])
-        && request.resource.data.nomeResp is string && request.resource.data.nomeResp.size() <= 120
-        && request.resource.data.comentario is string && request.resource.data.comentario.size() <= 4000;
-    }
-
-    // Dados do selo: a equipe lê; só quem edita (e a Janaine) escreve
     // Aprovação do artista: quem tem o link (código longo e aleatório) abre sem conta e só pode responder uma vez
     match /aprovacoes/{tok} {
       allow get: if true;
