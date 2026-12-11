@@ -558,8 +558,8 @@ function diario() {
   S.diario.slice().sort((a, b) => (b.data || "").localeCompare(a.data || "") || (b.criado || 0) - (a.criado || 0)).forEach(e => { const k = isoD(semanaDe(e.data || hoje())); (g[k] ??= []).push(e); });
   const form = S.canEdit ? `<form id="dform" class="ed" style="margin-bottom:8px">
     <div class="f"><label for="dTexto">O que aconteceu no selo</label><textarea id="dTexto" placeholder="Toque em Falar e conte o que foi feito: reuniões, decisões, conversas, avanços."></textarea></div>
-    <div class="bar">${SR ? `<button type="button" class="btn" id="dFalar">Falar</button>` : ""}<input id="dData" type="date" value="${hoje()}" aria-label="Data" style="flex:0 1 170px"><button class="btn pri">Salvar no diário</button></div>
-    <p id="dMsg" style="color:var(--mut);margin:0;font-size:14px">${SR ? "" : "Neste navegador, use o microfone do teclado para ditar."}</p></form>` : "";
+    <div class="bar"><button type="button" class="btn" id="dFalar">Falar</button><input id="dData" type="date" value="${hoje()}" aria-label="Data" style="flex:0 1 170px"><button class="btn pri">Salvar no diário</button></div>
+    <p id="dMsg" style="color:var(--mut);margin:0;font-size:14px"></p></form>` : "";
   if (!g[isoD(semanaDe(hoje()))]) g[isoD(semanaDe(hoje()))] = [];
   return form + (Object.keys(g).length ? Object.keys(g).sort().reverse().map(k => {
     const ini = new Date(k + "T12:00"), fim = new Date(ini); fim.setDate(fim.getDate() + 6);
@@ -574,7 +574,9 @@ let rec = null;
 document.addEventListener("click", async e => {
   if (e.target.id === "dFalar") {
     if (rec) { rec.stop(); return; }
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition; rec = new SR();
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { const T = $("dTexto"); T.focus(); T.setSelectionRange(T.value.length, T.value.length); $("dMsg").textContent = "Agora toque no microfone do teclado, embaixo à direita, e fale. Quando terminar, toque em Salvar no diário."; return; }
+    try { rec = new SR(); } catch (x) { rec = null; $("dTexto").focus(); $("dMsg").textContent = "Toque no microfone do teclado e fale."; return; }
     rec.lang = "pt-BR"; rec.continuous = true; rec.interimResults = true;
     const T = $("dTexto"), base = T.value.trim() ? T.value.trim() + " " : ""; let fin = "";
     rec.onresult = ev => { let tmp = ""; for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) fin += r[0].transcript.trim() + " "; else tmp += r[0].transcript; } T.value = base + fin + tmp; };
@@ -1053,7 +1055,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "11/12 14h10";
+const VERSAO = "11/12 14h25";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
