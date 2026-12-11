@@ -891,7 +891,7 @@ function processaRespostas() {
 
 // Página do artista (abre pelo link, sem conta)
 async function modoAprovar() {
-  document.body.classList.add("out"); $("sum").textContent = "";
+  document.body.classList.add("out", "apvmode"); $("sum").textContent = "";
   const main = $("main"); main.innerHTML = `<p class="empty">Abrindo…</p>`;
   let a;
   try { const d = await getDoc(doc(fs, "aprovacoes", TOK)); if (!d.exists()) throw 0; a = d.data(); }
