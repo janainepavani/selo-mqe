@@ -717,6 +717,7 @@ const LOJA = s => { const n = norm(s); return /spotify/.test(n) ? "Spotify" : /y
 const REDE = l => ["Facebook e Instagram", "TikTok", "Snapchat"].includes(l);
 function streamsBox() {
   const M = S.streams.slice().sort((a, b) => b.mes.localeCompare(a.mes));
+  if (!S.mesSt && M.length > 1) S.mesSt = "*"; // abre somando todos os meses: o mês mais recente costuma vir incompleto
   let m = M.find(x => x.mes === S.mesSt) || M[0];
   if (S.mesSt === "*" && M.length) { // soma de todos os meses importados
     const T = { mes: "*", total: 0, redes: 0, lojas: {}, lojasRedes: {}, faixas: {} };
@@ -733,7 +734,7 @@ function streamsBox() {
   const top = todasF;
   return `<h2 class="frh">Streams por plataforma (ONErpm)<span>${nf(Math.round(m.total || 0))}</span></h2>
   <div class="bar" style="margin-top:8px"><select id="mesSt" aria-label="Mês do relatório">${M.length > 1 ? `<option value="*"${m.mes === "*" ? " selected" : ""}>Todos os meses (${M.length})</option>` : ""}${M.map(x => `<option value="${esc(x.mes)}"${x.mes === m.mes ? " selected" : ""}>${esc(mesNome(x.mes))}</option>`).join("")}</select>${S.canEdit ? `<button class="btn" data-apagast="${esc(m.mes)}" style="color:#b0263b${m.mes === "*" ? ";display:none" : ""}">Apagar este mês</button><button class="btn" data-apagast="*" style="color:#b0263b">Apagar todos os relatórios</button>` : ""}</div>
-  <p style="color:var(--mut);font-size:13px;margin:4px 0 8px">${m.mes === "*" ? "Soma dos meses importados. " : ""}${m.arquivo ? "Arquivo " + esc(m.arquivo) + " · " : ""}${m.importado ? "importado em " + fmt(isoD(new Date(m.importado))) : ""}</p>
+  <p style="color:var(--mut);font-size:13px;margin:4px 0 8px">${m.mes === "*" ? "Soma dos meses importados. O mês mais recente costuma vir incompleto: o Spotify e outras plataformas informam com um ou dois meses de atraso. " : ""}${m.arquivo ? "Arquivo " + esc(m.arquivo) + " · " : ""}${m.importado ? "importado em " + fmt(isoD(new Date(m.importado))) : ""}</p>
   <p style="color:var(--mut);margin:6px 0 2px;font-weight:600">Plataformas de música</p>
   ${lojas.map(([l, q]) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}</span><b>${nf(Math.round(q))}</b></div><div style="height:10px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / max * 100).toFixed(1)}%;background:var(--ocre);border-radius:6px"></div></div></div>`).join("")}
   ${m.redes ? `<p style="color:var(--mut);margin:16px 0 2px;font-weight:600">Redes sociais: as músicas usadas em vídeos (${nf(Math.round(m.redes))})</p>` + Object.entries(m.lojasRedes || {}).sort((a, b) => b[1] - a[1]).map(([l, q]) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}</span><b>${nf(Math.round(q))}</b></div><div style="height:10px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / Math.max(...Object.values(m.lojasRedes)) * 100).toFixed(1)}%;background:var(--gold);border-radius:6px"></div></div></div>`).join("") : ""}
@@ -785,7 +786,7 @@ document.addEventListener("change", async e => {
       if (/^\d{4}-\d{2}$/.test(M.mes)) { const [y, mm] = M.mes.split("-").map(Number); const fim = isoD(new Date(y, mm, 0)); await setDoc(doc(fs, "nums", "onerpm-" + M.mes), { metrica: "streams_mes", data: fim, valor: Math.round(M.total), nota: "Relatório ONErpm", criadoEm: Date.now() }); }
     }
     const novas = await catalogoDoRelatorio(meses, f.name);
-    S.mesSt = meses.map(m => m.mes).sort().pop();
+    S.mesSt = meses.length > 1 ? "*" : meses[0].mes;
     logAuto("Relatório da ONErpm importado: " + meses.map(m => mesNome(m.mes) + " (" + nf(Math.round(m.total)) + " streams)").join(", ") + ".");
     toast("Relatório importado." + (novas ? " " + novas + (novas === 1 ? " faixa nova entrou" : " faixas novas entraram") + " no Catálogo." : "")); render();
   } catch (x) { msg("Não consegui importar: " + (x.message || x)); }
@@ -1044,7 +1045,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "11/12 13h40";
+const VERSAO = "11/12 13h45";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
