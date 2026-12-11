@@ -127,6 +127,7 @@ body.out .rule,body.out .fr,body.out .tabs,body.out #sum,body.out .quem{display:
 body.parc .fr,body.parc .rule{display:none}
 body.parc .tabs a:not([data-v=catalogo]):not([data-v=numeros]){display:none}
 #ver .pane{max-width:640px}
+.apv-s{margin-top:6px}
 .rel-cab{display:flex;gap:18px;align-items:center;background:#163828;color:#fff;border-radius:14px;padding:18px 22px}
 .rel-cab img{height:54px;width:auto}.rel-t{font-size:24px;font-weight:700;line-height:1.1}
 .rel-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
@@ -204,6 +205,8 @@ body.parc .tabs a:not([data-v=catalogo]):not([data-v=numeros]){display:none}
   <div class="f"><label for="fDrive">Link da pasta no Drive</label><input id="fDrive" type="url" placeholder="https://drive.google.com/…"><a id="fDriveA" class="lnk" target="_blank" rel="noopener" hidden>Abrir no Drive</a></div>
   <div class="f"><label>Temas</label><div class="tm" id="fTemas"></div><span id="tmMsg" style="color:var(--mid);font-size:14px"></span></div>
   <div class="f"><label for="fLetra">Letra</label><textarea id="fLetra" class="letra" placeholder="Cole a letra oficial ou transcreva o áudio"></textarea><div id="trBox"></div></div>
+  <div class="f"><label for="fFicha">Ficha técnica (músicos e créditos)</label><textarea id="fFicha" placeholder="Voz: … · Piano: … · Violão: … · Produção musical: … · Mixagem e master: …"></textarea></div>
+  <div class="f"><label>Aprovação do artista</label><div id="apv"></div></div>
   <div class="acts">
     <button class="btn pri" type="submit">Salvar</button>
     <button class="btn" type="button" id="fCancel">Cancelar</button>

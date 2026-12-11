@@ -57,7 +57,8 @@ const db = {
 const ETAPAS=["Origem","Curadoria","Pós-produção","Aprovação","Preparação","Lançado"];
 const DIR=["Pendente","Em liberação","Liberado"];
 const MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
-const S={vitrine:[],parceiro:false,streams:[],diario:[],printRes:null,temas:[],tema:"",temasEd:null,canEdit:false,isAdmin:false,users:[],allowed:[],met:"spotify_ouvintes",faixas:[],pend:[],nums:[],frentes:[],fr:"",frEdit:null,etapa:-1,q:"",view:"faixas",ok:false};
+const TOK = new URLSearchParams(location.search).get("aprovar");
+const S={aprov:[],vitrine:[],parceiro:false,streams:[],diario:[],printRes:null,temas:[],tema:"",temasEd:null,canEdit:false,isAdmin:false,users:[],allowed:[],met:"spotify_ouvintes",faixas:[],pend:[],nums:[],frentes:[],fr:"",frEdit:null,etapa:-1,q:"",view:"faixas",ok:false};
 try{S.fr=localStorage.getItem("selo-frente")||""}catch(e){}
 const FR=()=>S.frentes.slice().sort((a,b)=>(a.ordem??99)-(b.ordem??99)||(a.nome||"").localeCompare(b.nome||"","pt"));
 const frNome=id=>(S.frentes.find(f=>f.id===id)||{}).nome||"Sem frente";
@@ -102,14 +103,16 @@ function faixas(){
   const ordem=FR().map(f=>f.id).concat([""]);
   const porFr={};L.forEach(f=>{const k=ordem.includes(f.frente)?f.frente:"";(porFr[k]??=[]).push(f)});
   const blocos=ordem.filter(k=>porFr[k]).map(k=>(S.fr?"":`<h2 class="frh">${esc(frNome(k))}<span>${porFr[k].length}</span></h2>`)+projetos(porFr[k])).join("");
-  return `<div class="bar"><input id="q" type="search" placeholder="Buscar faixa, artista, tema ou trecho da letra" value="${esc(S.q)}" aria-label="Buscar"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${[...new Set([...temasAtivos().map(t=>t.nome),...S.faixas.flatMap(f=>f.temas||[])])].map(t=>`<option${S.tema===t?" selected":""}>${esc(t)}</option>`).join("")}</select><button class="btn pri ed" id="add">Nova faixa</button>${filtro}</div>`+
+  const novas=S.aprov.filter(a=>a.status!=="enviado"&&!a.visto);
+  const banner=novas.length?`<div class="note"><b>${novas.length===1?"Resposta de artista":"Respostas de artistas"}</b>${novas.map(a=>`<div class="pd"><div style="flex:1"><div class="t">${esc(a.titulo)}</div><div style="color:var(--mut);font-size:14px">${esc(a.nomeResp||a.artista||"")} ${a.status==="aprovado"?"aprovou":"pediu ajustes"}</div></div><button class="btn" data-id="${esc(a.faixa)}" data-abre>Ver</button></div>`).join("")}</div>`:"";
+  return banner+`<div class="bar"><input id="q" type="search" placeholder="Buscar faixa, artista, tema ou trecho da letra" value="${esc(S.q)}" aria-label="Buscar"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${[...new Set([...temasAtivos().map(t=>t.nome),...S.faixas.flatMap(f=>f.temas||[])])].map(t=>`<option${S.tema===t?" selected":""}>${esc(t)}</option>`).join("")}</select><button class="btn pri ed" id="add">Nova faixa</button>${filtro}</div>`+
   (L.length?blocos:`<p class="empty">Nenhuma faixa ${S.q||S.etapa>=0||S.fr?"com esse filtro":"ainda"}.</p>`);
 }
 function projetos(L){
   const g={};L.forEach(f=>{(g[f.projeto||"Sem projeto"]??=[]).push(f)});
   const ks=Object.keys(g).sort((a,b)=>a.localeCompare(b,"pt"));
   return ks.map(k=>`<section class="grp"><h2><span>${esc(k)}</span><span>${g[k].length}</span></h2>`+
-    g[k].sort((a,b)=>(a.titulo||"").localeCompare(b.titulo||"","pt")).map(f=>`<button class="it" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.compositor&&("comp. "+f.compositor),f.tipo].filter(Boolean).join(" · "))}</div>${(f.arquivos||[]).length||(f.temas||[]).length?`<div class="tg">${esc([(f.arquivos||[]).length?"Áudio":"",...(f.temas||[])].filter(Boolean).join(" · "))}</div>`:""}${f.notas?`<div class="m">${esc(f.notas)}</div>`:""}</div><div class="r"><span class="pill">${ETAPAS[+f.etapa]||""}</span><span class="pill d${+f.direitos||0}">${DIR[+f.direitos||0]}</span>${f.data?`<span class="m">${fmt(f.data)}</span>`:""}</div></button>`).join("")+`</section>`).join("");
+    g[k].sort((a,b)=>(a.titulo||"").localeCompare(b.titulo||"","pt")).map(f=>`<button class="it" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.compositor&&("comp. "+f.compositor),f.tipo].filter(Boolean).join(" · "))}</div>${(f.arquivos||[]).length||(f.temas||[]).length||apvStatus(f.id)?`<div class="tg">${esc([apvStatus(f.id),(f.arquivos||[]).length?"Áudio":"",...(f.temas||[])].filter(Boolean).join(" · "))}</div>`:""}${f.notas?`<div class="m">${esc(f.notas)}</div>`:""}</div><div class="r"><span class="pill">${ETAPAS[+f.etapa]||""}</span><span class="pill d${+f.direitos||0}">${DIR[+f.direitos||0]}</span>${f.data?`<span class="m">${fmt(f.data)}</span>`:""}</div></button>`).join("")+`</section>`).join("");
 }
 
 function calendario(){
@@ -200,7 +203,7 @@ function openSheet(f){
   $("fCompositor").value=f?.compositor||"";$("fTipo").value=f?.tipo||"A confirmar";
   $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";$("fIsrc").value=f?.isrc||"";$("fVitrine").checked=!!f?.vitrine;$("fLink").value=f?.link||"";
   $("fLetra").value=f?.letra||"";$("fDrive").value=f?.drive||"";fTemas=(f?.temas||[]).slice();fTemasOff=[];if($("tmMsg"))$("tmMsg").textContent="";
-  setDrive();renderTemas();renderArq(f);renderTr();
+  setDrive();renderTemas();renderArq(f);renderTr();$("fFicha").value=f?.ficha||"";renderApv(f);if(f)marcarVisto(f.id);
   $("fDel").style.display=f?"":"none";$("fDel").textContent="Excluir";
   $("ftitle").textContent=S.canEdit?$("ftitle").textContent:"Faixa";
   for(const el of $("form").querySelectorAll("input,select,textarea"))el.disabled=!S.canEdit;
@@ -216,7 +219,7 @@ document.addEventListener("focusout",e=>{if(e.target.id==="frIn")setTimeout(()=>
 $("form").onsubmit=async e=>{
   e.preventDefault();if(!db||!S.canEdit)return;
   const id=editId||nid(),old=S.faixas.find(f=>f.id===id);
-  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),letra:$("fLetra").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",vitrine:$("fVitrine").checked,plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now()};
+  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),letra:$("fLetra").value.trim(),ficha:$("fFicha").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",vitrine:$("fVitrine").checked,plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now()};
   close();
   try{await db.doc("faixas/"+id).set(data);pubVitrine(id,data);if(!old)logAuto("Nova faixa: "+data.titulo+(data.projeto?" ("+data.projeto+")":""));else if(+old.etapa!==data.etapa)logAuto(data.titulo+" passou para "+ETAPAS[data.etapa]+".");else if(+old.direitos!==data.direitos)logAuto(data.titulo+": direitos agora "+DIR[data.direitos].toLowerCase()+".")}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
 };
@@ -390,6 +393,7 @@ async function entrar(user) {
   let got = 0; const ready = () => { if (++got >= (S.parceiro ? 2 : 4)) S.ok = true; render(); };
   const sub = (col, key) => { let first = true; subs.push(onSnapshot(collection(fs, col), s => { S[key] = s.docs.map(d => ({ id: d.id, ...d.data() })); if (first) { first = false; ready(); } else render(); }, () => { if (first) { first = false; ready(); } })); };
   if (S.parceiro) { sub("vitrine", "vitrine"); sub("nums", "nums"); } else { sub("faixas", "faixas"); sub("pend", "pend"); sub("nums", "nums"); sub("frentes", "frentes"); }
+  if (!S.parceiro) subs.push(onSnapshot(collection(fs, "aprovacoes"), s => { S.aprov = s.docs.map(d => ({ id: d.id, ...d.data() })); processaRespostas(); if (S.view === "faixas" && S.ok) render(); if ($("sheet").classList.contains("open") && editId) renderApv(S.faixas.find(x => x.id === editId)); }, () => {}));
   subs.push(onSnapshot(collection(fs, "streams"), s => { S.streams = s.docs.map(d => ({ id: d.id, ...d.data() })); if ((S.view === "numeros" || S.view === "catalogo") && S.ok) render(); }, () => {}));
   if (!S.parceiro) subs.push(onSnapshot(collection(fs, "diario"), s => { S.diario = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "diario" && S.ok && !diarioDigitando()) render(); }, () => {}));
   subs.push(onSnapshot(collection(fs, "temas"), s => { S.temas = s.docs.map(d => ({ id: d.id, ...d.data() })); if (!S.temasEd && S.ok) render(); }, () => {}));
@@ -399,7 +403,7 @@ async function entrar(user) {
   }
   route();
 }
-onAuthStateChanged(auth, u => { if (u) entrar(u); else { pararDados(); S.ok = false; S.isAdmin = false; S.canEdit = false; telaEntrar(); } });
+onAuthStateChanged(auth, u => { if (TOK) return; if (u) entrar(u); else { pararDados(); S.ok = false; S.isAdmin = false; S.canEdit = false; telaEntrar(); } });
 
 
 // ---------- Áudios, Drive e temas da faixa ----------
@@ -839,3 +843,82 @@ document.addEventListener("click", async e => {
 });
 
 function badgeEq() { const okE = new Set(S.allowed.map(a => a.id)); const np = S.users.filter(u => u.status === "pending" && !okE.has((u.email || "").toLowerCase())).length; $("tabEq").textContent = np ? "Equipe (" + np + ")" : "Equipe"; }
+
+
+// ---------- Aprovação do artista: link sem login para ouvir a master e conferir os dados ----------
+const WHATS = "5541998771712";
+const APV = { enviado: "Aguardando o artista", aprovado: "Aprovada pelo artista", ajustes: "Artista pediu ajustes" };
+const apvDe = id => S.aprov.filter(a => a.faixa === id).sort((a, b) => (b.criadoEm || 0) - (a.criadoEm || 0));
+const apvStatus = id => { const a = apvDe(id)[0]; return a ? APV[a.status] || "" : ""; };
+const novoToken = () => { const b = new Uint8Array(24); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+const linkApv = t => location.origin + location.pathname + "?aprovar=" + t;
+function renderApv(f) {
+  const el = $("apv"); if (!el) return;
+  if (!f) { el.innerHTML = S.canEdit ? `<p style="color:var(--mut);margin:0;font-size:14px">Salve a faixa primeiro para mandar ao artista.</p>` : ""; return; }
+  const L = apvDe(f.id);
+  el.innerHTML = L.map(a => `<div class="au"><div class="h"><b>${APV[a.status] || a.status}</b><span style="color:var(--mut)">enviado em ${fmt(isoD(new Date(a.criadoEm || Date.now())))}</span></div>
+    ${a.status !== "enviado" ? `<p style="margin:6px 0 0">${esc(a.nomeResp || "")}${a.respondidoEm ? " em " + fmt(isoD(new Date(a.respondidoEm))) : ""}${(a.itens || []).length ? ". Conferiu: " + esc(a.itens.join(", ")) : ""}</p>${a.comentario ? `<p style="margin:6px 0 0;white-space:pre-wrap"><b>Comentário:</b> ${esc(a.comentario)}</p>` : ""}` :
+    `<div class="up" style="margin-top:6px"><button type="button" class="btn" data-apvcopia="${esc(a.id)}">Copiar mensagem com o link</button></div>`}</div>`).join("") +
+    (S.canEdit ? `<div class="up"><button type="button" class="btn pri" id="apvEnviar">Enviar para aprovação do artista</button><span id="apvMsg" style="color:var(--mut);font-size:14px">Salve antes as mudanças. O artista recebe a faixa como está agora.</span></div>` : "");
+}
+function msgApv(a) { return `Olá${a.artista ? ", " + a.artista : ""}! A faixa "${a.titulo}" está pronta. Ouça a master e confira a letra, a ficha técnica e os dados neste link. Depois é só aprovar ou pedir ajustes por lá:\n${linkApv(a.id)}`; }
+document.addEventListener("click", async e => {
+  if (e.target.id === "apvEnviar" && S.canEdit && editId) {
+    const f = S.faixas.find(x => x.id === editId); if (!f) return;
+    const tok = novoToken();
+    const a = { faixa: f.id, titulo: f.titulo || "", artista: f.artista || "", compositor: f.compositor || "", letra: f.letra || "", ficha: f.ficha || "", isrc: f.isrc || "", data: f.data || "",
+      audios: (f.arquivos || []).map(x => ({ nome: x.nome, tipo: x.tipo, url: x.url })), status: "enviado", criadoEm: Date.now(), criadoPor: (auth.currentUser?.email || "").toLowerCase(), visto: false, logado: false };
+    try { await setDoc(doc(fs, "aprovacoes", tok), a); } catch (x) { $("apvMsg").textContent = "Não deu certo: " + x.code; return; }
+    logAuto("Enviada ao artista para aprovação: " + a.titulo + ".");
+    try { await navigator.clipboard.writeText(msgApv({ ...a, id: tok })); $("apvMsg").textContent = "Link criado e mensagem copiada. Cole no WhatsApp ou no e-mail do artista."; } catch (x) { $("apvMsg").textContent = "Link criado: " + linkApv(tok); }
+    return;
+  }
+  const c = e.target.closest("[data-apvcopia]");
+  if (c) { const a = S.aprov.find(x => x.id === c.dataset.apvcopia); if (a) { try { await navigator.clipboard.writeText(msgApv(a)); toast("Mensagem com o link copiada."); } catch (x) { toast(linkApv(a.id)); } } return; }
+  const ab = e.target.closest("[data-abre]");
+  if (ab) { const f = S.faixas.find(x => x.id === ab.dataset.id); if (f) openSheet(f); }
+});
+function marcarVisto(id) { if (!S.canEdit) return; S.aprov.filter(a => a.faixa === id && a.status !== "enviado" && !a.visto).forEach(a => updateDoc(doc(fs, "aprovacoes", a.id), { visto: true }).catch(() => {})); }
+const avisados = new Set();
+function processaRespostas() {
+  if (!S.canEdit) return;
+  for (const a of S.aprov) if (a.status !== "enviado" && !a.logado && !avisados.has(a.id)) {
+    avisados.add(a.id);
+    const t = (a.nomeResp || a.artista || "O artista") + (a.status === "aprovado" ? " aprovou " : " pediu ajustes em ") + a.titulo + (a.comentario ? ": " + a.comentario : ".");
+    toast(t); logAuto(t); updateDoc(doc(fs, "aprovacoes", a.id), { logado: true }).catch(() => {});
+  }
+}
+
+// Página do artista (abre pelo link, sem conta)
+async function modoAprovar() {
+  document.body.classList.add("out"); $("sum").textContent = "";
+  const main = $("main"); main.innerHTML = `<p class="empty">Abrindo…</p>`;
+  let a;
+  try { const d = await getDoc(doc(fs, "aprovacoes", TOK)); if (!d.exists()) throw 0; a = d.data(); }
+  catch (x) { main.innerHTML = `<div class="gate"><h2>Link não encontrado</h2><p>Este link de aprovação não existe ou foi apagado. Fale com a Janaine.</p></div>`; return; }
+  const sec = (k, titulo, corpo) => corpo ? `<section class="apv-s"><h2 class="frh">${titulo}</h2>${corpo}<label class="chk" style="margin-top:8px"><input type="checkbox" data-item="${k}"> Está correto</label></section>` : "";
+  const dados = [a.artista && ["Intérprete", a.artista], a.compositor && ["Compositor", a.compositor], a.isrc && ["ISRC", a.isrc], a.data && ["Lançamento previsto", fmt(a.data)]].filter(Boolean);
+  const respondida = a.status !== "enviado";
+  main.innerHTML = `<div class="rel"><div class="rel-cab"><img src="logo.png" alt="Músicas que Evangelizam"><div><div class="rel-t">Aprovação da faixa</div><div>${esc(a.titulo)}</div></div></div>
+  ${respondida ? `<div class="note" style="margin-top:14px"><b>Obrigada!</b> Esta faixa já foi ${a.status === "aprovado" ? "aprovada" : "devolvida com pedido de ajustes"}${a.nomeResp ? " por " + esc(a.nomeResp) : ""}. Se precisar mudar algo, fale com a Janaine.</div>` :
+  `<p style="margin:14px 0">Ouça com atenção e confira cada parte. Marque o que está correto. Se algo precisar mudar, escreva no final e toque em Pedir ajustes.</p>`}
+  <section class="apv-s"><h2 class="frh">Áudio</h2>${(a.audios || []).filter(x => /^https:\/\//.test(x.url)).map(x => `<div class="au"><div class="h"><b>${esc(x.tipo === "master" ? "Master" : "Áudio")}</b> · ${esc(x.nome)}</div><audio controls controlsList="nodownload" oncontextmenu="return false" preload="none" src="${esc(x.url)}"></audio></div>`).join("") || `<p class="rel-v">O áudio ainda não foi anexado.</p>`}${respondida ? "" : `<label class="chk" style="margin-top:8px"><input type="checkbox" data-item="Áudio"> Está correto</label>`}</section>
+  ${respondida ? "" : sec("Letra", "Letra", a.letra ? `<div style="white-space:pre-wrap;line-height:1.6">${esc(a.letra)}</div>` : "") + sec("Ficha técnica", "Ficha técnica (músicos e créditos)", a.ficha ? `<div style="white-space:pre-wrap;line-height:1.6">${esc(a.ficha)}</div>` : "") + sec("Dados", "Dados da faixa", dados.length ? dados.map(([k, v]) => `<div class="rel-l"><span>${k}</span><p>${esc(v)}</p></div>`).join("") : "")}
+  ${respondida ? "" : `<section class="apv-s"><div class="f"><label for="aNome">Seu nome</label><input id="aNome" autocomplete="name"></div><div class="f"><label for="aCom">O que precisa ajustar (se tiver)</label><textarea id="aCom" placeholder="Ex.: o nome do baixista está errado; na segunda estrofe é 'teu amor', não 'seu amor'."></textarea></div>
+  <p class="err" id="aErr"></p><div class="acts"><button class="btn pri" id="aOk">Aprovar</button><button class="btn" id="aAjuste">Pedir ajustes</button></div></section>`}
+  <div class="rel-pe">Selo Músicas que Evangelizam · TV Evangelizar</div></div>`;
+  main.addEventListener("click", async e => {
+    if (e.target.id !== "aOk" && e.target.id !== "aAjuste") return;
+    const nome = $("aNome").value.trim(), com = $("aCom").value.trim(), err = t => $("aErr").textContent = t;
+    const itens = [...document.querySelectorAll("[data-item]")].filter(x => x.checked).map(x => x.dataset.item), todos = document.querySelectorAll("[data-item]").length;
+    if (!nome) return err("Escreva o seu nome.");
+    const ok = e.target.id === "aOk";
+    if (ok && itens.length < todos) return err("Para aprovar, marque Está correto em todas as partes. Se algo não está certo, escreva o ajuste e toque em Pedir ajustes.");
+    if (!ok && !com) return err("Escreva o que precisa ajustar.");
+    try { await updateDoc(doc(fs, "aprovacoes", TOK), { status: ok ? "aprovado" : "ajustes", nomeResp: nome, comentario: com, itens, respondidoEm: Date.now() }); }
+    catch (x) { return err("Não consegui enviar. Tente de novo em instantes."); }
+    const txt = `Olá, Janaine! Aqui é ${nome}. ${ok ? "Aprovei" : "Pedi ajustes em"} a faixa "${a.titulo}" no app do selo.${com ? " " + com : ""}`;
+    main.innerHTML = `<div class="gate"><h2>${ok ? "Faixa aprovada" : "Pedido de ajustes enviado"}</h2><p>Obrigada, ${esc(nome)}! A Janaine já recebeu a sua resposta no app.</p><div class="acts"><a class="btn pri" style="text-decoration:none;display:inline-flex;align-items:center" href="https://wa.me/${WHATS}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Avisar a Janaine no WhatsApp</a></div><p style="color:var(--mut);font-size:14px">WhatsApp: (41) 99877-1712</p></div>`;
+  });
+}
+if (TOK) modoAprovar();

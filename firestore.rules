@@ -36,7 +36,27 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Aprovação do artista: quem tem o link (código longo e aleatório) abre sem conta e só pode responder uma vez
+    match /aprovacoes/{tok} {
+      allow get: if true;
+      allow update: if resource.data.status == 'enviado'
+        && request.resource.data.status in ['aprovado', 'ajustes']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'nomeResp', 'comentario', 'itens', 'respondidoEm'])
+        && request.resource.data.nomeResp is string && request.resource.data.nomeResp.size() <= 120
+        && request.resource.data.comentario is string && request.resource.data.comentario.size() <= 4000;
+    }
+
     // Dados do selo: a equipe lê; só quem edita (e a Janaine) escreve
+    // Aprovação do artista: quem tem o link (código longo e aleatório) abre sem conta e só pode responder uma vez
+    match /aprovacoes/{tok} {
+      allow get: if true;
+      allow update: if resource.data.status == 'enviado'
+        && request.resource.data.status in ['aprovado', 'ajustes']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'nomeResp', 'comentario', 'itens', 'respondidoEm'])
+        && request.resource.data.nomeResp is string && request.resource.data.nomeResp.size() <= 120
+        && request.resource.data.comentario is string && request.resource.data.comentario.size() <= 4000;
+    }
+
     // Dados do selo: a equipe lê tudo; a ONErpm lê só a vitrine e os números; quem edita escreve
     match /{col}/{id} {
       allow read: if !(col in ['allowed', 'users'])
