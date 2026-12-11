@@ -152,7 +152,7 @@ function numeros(){
     return `<button class="mc${S.met===m.k?" on":""}" data-met="${m.k}"><span class="mn">${esc(m.n)}</span><b>${u?nf(u.v):"–"}</b><span class="md">${u?fmt(u.data):"sem registro"}${d!==null?` · <i class="${d>=0?"up":"dn"}">${d>=0?"+":""}${nf(d)}</i>`:""}</span></button>`};
   const grupos=["Streaming","Instagram","YouTube"].map(g=>`<h2 class="frh">${g}</h2><div class="mg">${METS.filter(m=>m.g===g).map(card).join("")}</div>`).join("");
   const L=recs(S.met);
-  return grupos+streamsBox()+`<section class="det"><h2 class="frh">${esc(mNome(S.met))}<span>${L.length} registros</span></h2>`+
+  return streamsBox()+grupos+`<section class="det"><h2 class="frh">${esc(mNome(S.met))}<span>${L.length} registros</span></h2>`+
   `<div class="fig"><svg id="chart" role="img" aria-label="Evolução de ${esc(mNome(S.met))}"></svg></div>`+
   printBox()+`<form class="bar ed" id="nform"><select id="nMet" aria-label="Métrica">${METS.map(m=>`<option value="${m.k}"${m.k===S.met?" selected":""}>${esc(m.n)}</option>`).join("")}</select><input id="nData" type="date" required aria-label="Data" style="flex:0 1 170px" value="${hoje()}"><input id="nOuv" type="number" min="0" placeholder="Valor" required aria-label="Valor" style="flex:0 1 140px"><input id="nNota" placeholder="Nota (ex.: depois do lançamento X)" aria-label="Nota"><button class="btn pri">Registrar</button></form>`+
   `${L.slice().reverse().map(n=>`<div class="pd"><div><div class="t">${nf(n.v)}</div><div style="color:var(--mut);font-size:14px">${esc([fmt(n.data),n.nota].filter(Boolean).join(" · "))}</div></div><button class="x ed" data-nrm="${esc(n.id)}" aria-label="Excluir registro">✕</button></div>`).join("")||'<p class="empty">Nenhum registro desta métrica ainda.</p>'}</section>`;
