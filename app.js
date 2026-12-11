@@ -59,7 +59,7 @@ const DIR=["Pendente","Em liberação","Liberado"];
 const MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
 const TOK = new URLSearchParams(location.search).get("aprovar");
 const S={aprov:[],vitrine:[],parceiro:false,streams:[],diario:[],printRes:null,temas:[],tema:"",temasEd:null,canEdit:false,isAdmin:false,users:[],allowed:[],met:"spotify_ouvintes",faixas:[],pend:[],nums:[],frentes:[],fr:"",frEdit:null,etapa:-1,q:"",view:"faixas",ok:false};
-try{S.fr=localStorage.getItem("selo-frente")||""}catch(e){}
+try{S.fr=localStorage.getItem("selo-frente")||"";S.ordCat=localStorage.getItem("selo-ordcat")||"az"}catch(e){}
 const FR=()=>S.frentes.slice().sort((a,b)=>(a.ordem??99)-(b.ordem??99)||(a.nome||"").localeCompare(b.nome||"","pt"));
 const frNome=id=>(S.frentes.find(f=>f.id===id)||{}).nome||"Sem frente";
 const vis=()=>S.fr?S.faixas.filter(f=>f.frente===S.fr):S.faixas;
@@ -255,7 +255,7 @@ document.addEventListener("change",async e=>{
   if(id&&db&&S.canEdit){await db.doc("pend/"+id).update({feito:e.target.checked}).catch(()=>{});const p=S.pend.find(x=>x.id===id);if(p&&e.target.checked)logAuto("Pendência concluída: "+p.texto)}
 });
 document.addEventListener("input",e=>{if(e.target.id==="q"){S.q=e.target.value;render()}});
-document.addEventListener("change",e=>{if(e.target.id==="temaF"){S.tema=e.target.value;render()}if(e.target.id==="vcat"){S.vcat=e.target.value;render()}});
+document.addEventListener("change",e=>{if(e.target.id==="temaF"){S.tema=e.target.value;render()}if(e.target.id==="vcat"){S.vcat=e.target.value;render()}if(e.target.id==="ordCat"){S.ordCat=e.target.value;try{localStorage.setItem("selo-ordcat",S.ordCat)}catch(x){}render()}});
 document.addEventListener("submit",async e=>{
   if(e.target.id==="pform"){e.preventDefault();if(!db||!S.canEdit)return;
     const d={texto:$("pTexto").value.trim(),area:$("pArea").value,prazo:$("pPrazo").value,feito:false,criado:Date.now()};
@@ -689,12 +689,14 @@ function catalogo() {
   const VF = { semvideo: f => !vids(f).length, semyt: f => !vids(f).some(v => v.pub), semcid: f => !vids(f).some(v => v.cid), semspot: f => !vids(f).some(v => v.spot), comvideo: f => vids(f).length > 0 };
   if (S.vcat && VF[S.vcat]) L = L.filter(VF[S.vcat]);
   const q = norm(S.q); if (q) L = L.filter(f => norm([f.titulo, f.artista, f.compositor, f.letra, ...(f.temas || [])].join(" ")).includes(q));
-  L.sort((a, b) => (b.data || "").localeCompare(a.data || "") || (a.titulo || "").localeCompare(b.titulo || "", "pt"));
+  const ouv = f => { const st = streamsDa(f); return st !== null ? st : (f.plays || 0); };
+  const ORD = { az: (a, b) => (a.titulo || "").localeCompare(b.titulo || "", "pt"), streams: (a, b) => ouv(b) - ouv(a) || (a.titulo || "").localeCompare(b.titulo || "", "pt"), recentes: (a, b) => (b.data || "").localeCompare(a.data || "") || (a.titulo || "").localeCompare(b.titulo || "", "pt") };
+  L.sort(ORD[S.ordCat] || ORD.az);
   const temas = [...new Set([...temasAtivos().map(t => t.nome), ...S.faixas.flatMap(f => f.temas || [])])];
   const semLetra = S.parceiro ? 0 : S.faixas.filter(f => +f.etapa === 5 && !(f.letra || "").trim()).length;
   const novos = BASE.filter(f => +f.etapa < 5 && (S.parceiro || f.vitrine)).sort((a, b) => (a.data || "9").localeCompare(b.data || "9"));
   const novosH = novos.length ? `<h2 class="frh">Próximos lançamentos<span>${novos.length}</span></h2>` + novos.map(f => `<button class="it" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista, f.data ? "previsto para " + fmt(f.data) : "data a definir"].filter(Boolean).join(" · "))}</div>${(f.temas || []).length ? `<div class="tg">${esc(f.temas.join(" · "))}</div>` : ""}</div></button>`).join("") + `<h2 class="frh">Já lançadas<span>${L.length}</span></h2>` : "";
-  return (S.parceiro ? `<p style="margin:0 0 10px">Catálogo do selo Músicas que Evangelizam. Toque numa faixa para ouvir, ver a letra e os temas.</p>` : "") + `<div class="bar"><input id="q" type="search" placeholder="Buscar no catálogo" value="${esc(S.q)}" aria-label="Buscar no catálogo"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${temas.map(t => `<option${S.tema === t ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>${S.parceiro ? "" : `<select id="vcat" aria-label="Filtrar por vídeo" style="flex:0 1 200px">${[["", "Vídeos: todas"], ["comvideo", "Com vídeo"], ["semvideo", "Sem vídeo"], ["semyt", "Fora do YouTube"], ["semcid", "Sem Content ID"], ["semspot", "Vídeo fora do Spotify"]].map(([k, t]) => `<option value="${k}"${(S.vcat || "") === k ? " selected" : ""}>${t}</option>`).join("")}</select>`}<button class="btn" id="copiaCat">Copiar lista para pitching</button>${S.canEdit ? `<button class="btn pri" id="addCat">Nova faixa lançada</button>` : ""}</div>
+  return (S.parceiro ? `<p style="margin:0 0 10px">Catálogo do selo Músicas que Evangelizam. Toque numa faixa para ouvir, ver a letra e os temas.</p>` : "") + `<div class="bar"><input id="q" type="search" placeholder="Buscar no catálogo" value="${esc(S.q)}" aria-label="Buscar no catálogo"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${temas.map(t => `<option${S.tema === t ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>${S.parceiro ? "" : `<select id="vcat" aria-label="Filtrar por vídeo" style="flex:0 1 200px">${[["", "Vídeos: todas"], ["comvideo", "Com vídeo"], ["semvideo", "Sem vídeo"], ["semyt", "Fora do YouTube"], ["semcid", "Sem Content ID"], ["semspot", "Vídeo fora do Spotify"]].map(([k, t]) => `<option value="${k}"${(S.vcat || "") === k ? " selected" : ""}>${t}</option>`).join("")}</select>`}<select id="ordCat" aria-label="Ordem" style="flex:0 1 200px">${[["az", "Ordem alfabética"], ["streams", "Mais ouvidas primeiro"], ["recentes", "Lançamentos mais recentes"]].map(([k, t]) => `<option value="${k}"${(S.ordCat || "az") === k ? " selected" : ""}>${t}</option>`).join("")}</select><button class="btn" id="copiaCat">Copiar lista para pitching</button>${S.canEdit ? `<button class="btn pri" id="addCat">Nova faixa lançada</button>` : ""}</div>
   <p style="color:var(--mut);margin:0 0 6px">${L.length} ${L.length === 1 ? "faixa" : "faixas"}${S.tema ? " com o tema " + esc(S.tema) : " no catálogo"}${semLetra ? ` · ${semLetra} ainda sem letra` : ""}. Toque numa faixa para ver a letra, os temas e o áudio.</p>` + novosH +
   (L.map(f => { const st = streamsDa(f);
     const num = st !== null ? nf(Math.round(st)) + " streams (ONErpm)" : f.plays ? nf(f.plays) + " plays no Spotify" + (f.playsData ? " em " + fmt(f.playsData) : "") : "";
@@ -1042,7 +1044,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "11/12 13h35";
+const VERSAO = "11/12 13h40";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
