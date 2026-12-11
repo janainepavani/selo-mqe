@@ -12,17 +12,17 @@ service firebase.storage {
     function role() { return firestore.get(allowedPath()).data.role; }
     function isTeam() { return isAdmin() || (isMember() && role() in ['editor', 'leitor']); }
 
-    // faixas/{id}/{tipo}/{arquivo}, tipo = ouvir | master | outro. A ONErpm ouve "ouvir" e "master" (sem botão de baixar).
+    // faixas/{id}/{tipo}/{arquivo}, tipo = ouvir | master | outro | capa. A ONErpm ouve "ouvir" e "master" (sem botão de baixar).
     // Áudios que o produtor envia pelo link do pedido de dados (só enquanto o pedido está aberto)
     match /pedidos/{tok}/{file} {
       allow read: if isTeam();
       allow create: if firestore.get(/databases/(default)/documents/pedidos/$(tok)).data.status == 'enviado'
         && request.resource.size < 900 * 1024 * 1024
-        && request.resource.contentType.matches('audio/.*');
+        && request.resource.contentType.matches('(audio|image)/.*');
     }
 
     match /faixas/{id}/{tipo}/{file} {
-      allow read: if isTeam() || (isMember() && role() == 'parceiro' && tipo in ['ouvir', 'master']);
+      allow read: if isTeam() || (isMember() && role() == 'parceiro' && tipo in ['ouvir', 'master', 'capa']);
       allow create: if isEditor() && request.resource.size < 500 * 1024 * 1024;
       allow delete: if isEditor();
     }
