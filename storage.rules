@@ -9,10 +9,12 @@ service firebase.storage {
     function allowedPath() { return /databases/(default)/documents/allowed/$(myEmail()); }
     function isMember() { return signedIn() && firestore.exists(allowedPath()); }
     function isEditor() { return isAdmin() || (isMember() && firestore.get(allowedPath()).data.role == 'editor'); }
+    function role() { return firestore.get(allowedPath()).data.role; }
+    function isTeam() { return isAdmin() || (isMember() && role() in ['editor', 'leitor']); }
 
-    // Áudios das faixas: a equipe ouve; quem edita envia e apaga (até 500 MB por arquivo)
-    match /faixas/{id}/{file} {
-      allow read: if isAdmin() || isMember();
+    // faixas/{id}/{tipo}/{arquivo}, tipo = ouvir | master | outro. A ONErpm só lê "ouvir".
+    match /faixas/{id}/{tipo}/{file} {
+      allow read: if isTeam() || (isMember() && role() == 'parceiro' && tipo == 'ouvir');
       allow create: if isEditor() && request.resource.size < 500 * 1024 * 1024;
       allow delete: if isEditor();
     }

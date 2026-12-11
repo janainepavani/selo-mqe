@@ -12,6 +12,10 @@ service cloud.firestore {
     function allowedPath() { return /databases/$(database)/documents/allowed/$(myEmail()); }
     function isMember() { return signedIn() && exists(allowedPath()); }
     function isEditor() { return isAdmin() || (isMember() && get(allowedPath()).data.role == 'editor'); }
+    function role() { return get(allowedPath()).data.role; }
+    // equipe: editora e só leitura; parceiro (ONErpm): só vitrine, números e streams
+    function isTeam() { return isAdmin() || (isMember() && role() in ['editor', 'leitor']); }
+    function isPartner() { return isMember() && role() == 'parceiro'; }
 
     // Quem pode entrar: allowed/{email} com role 'editor' ou 'leitor'
     match /allowed/{email} {
@@ -30,9 +34,10 @@ service cloud.firestore {
     }
 
     // Dados do selo: a equipe lê; só quem edita (e a Janaine) escreve
-    // Dados do selo (todas as outras coleções): a equipe lê; quem edita escreve
+    // Dados do selo: a equipe lê tudo; a ONErpm lê só a vitrine e os números; quem edita escreve
     match /{col}/{id} {
-      allow read: if !(col in ['allowed', 'users']) && (isMember() || isAdmin());
+      allow read: if !(col in ['allowed', 'users'])
+        && (isTeam() || (isPartner() && col in ['vitrine', 'nums', 'streams', 'temas']));
       allow write: if !(col in ['allowed', 'users']) && isEditor();
     }
   }

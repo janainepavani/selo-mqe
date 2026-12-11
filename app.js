@@ -57,7 +57,7 @@ const db = {
 const ETAPAS=["Origem","Curadoria","Pós-produção","Aprovação","Preparação","Lançado"];
 const DIR=["Pendente","Em liberação","Liberado"];
 const MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
-const S={streams:[],diario:[],printRes:null,temas:[],tema:"",temasEd:null,canEdit:false,isAdmin:false,users:[],allowed:[],met:"spotify_ouvintes",faixas:[],pend:[],nums:[],frentes:[],fr:"",frEdit:null,etapa:-1,q:"",view:"faixas",ok:false};
+const S={vitrine:[],parceiro:false,streams:[],diario:[],printRes:null,temas:[],tema:"",temasEd:null,canEdit:false,isAdmin:false,users:[],allowed:[],met:"spotify_ouvintes",faixas:[],pend:[],nums:[],frentes:[],fr:"",frEdit:null,etapa:-1,q:"",view:"faixas",ok:false};
 try{S.fr=localStorage.getItem("selo-frente")||""}catch(e){}
 const FR=()=>S.frentes.slice().sort((a,b)=>(a.ordem??99)-(b.ordem??99)||(a.nome||"").localeCompare(b.nome||"","pt"));
 const frNome=id=>(S.frentes.find(f=>f.id===id)||{}).nome||"Sem frente";
@@ -186,7 +186,7 @@ function render(){
   $("projs").innerHTML=[...new Set(S.faixas.map(f=>f.projeto).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join("");
 }
 
-function route(){const h=location.hash.slice(1);S.view=(["faixas","catalogo","calendario","pendencias","numeros","diario","relatorio"].includes(h)||(h==="equipe"&&S.isAdmin))?h:"faixas";render()}
+function route(){const h=location.hash.slice(1);if(S.parceiro){S.view=h==="numeros"?"numeros":"catalogo";render();return}S.view=(["faixas","catalogo","calendario","pendencias","numeros","diario","relatorio"].includes(h)||(h==="equipe"&&S.isAdmin))?h:"faixas";render()}
 addEventListener("hashchange",route);
 
 function openSheet(f){
@@ -197,7 +197,7 @@ function openSheet(f){
   $("fTitulo").value=f?.titulo||"";$("fProjeto").value=f?.projeto||"";$("fArtista").value=f?.artista||"";
   $("fEtapa").value=f?+f.etapa:(S.etapa>=0?S.etapa:0);$("fDireitos").value=f?+f.direitos||0:0;
   $("fCompositor").value=f?.compositor||"";$("fTipo").value=f?.tipo||"A confirmar";
-  $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";$("fIsrc").value=f?.isrc||"";$("fLink").value=f?.link||"";
+  $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";$("fIsrc").value=f?.isrc||"";$("fVitrine").checked=!!f?.vitrine;$("fLink").value=f?.link||"";
   $("fLetra").value=f?.letra||"";$("fDrive").value=f?.drive||"";fTemas=(f?.temas||[]).slice();fTemasOff=[];if($("tmMsg"))$("tmMsg").textContent="";
   setDrive();renderTemas();renderArq(f);renderTr();
   $("fDel").style.display=f?"":"none";$("fDel").textContent="Excluir";
@@ -215,14 +215,14 @@ document.addEventListener("focusout",e=>{if(e.target.id==="frIn")setTimeout(()=>
 $("form").onsubmit=async e=>{
   e.preventDefault();if(!db||!S.canEdit)return;
   const id=editId||nid(),old=S.faixas.find(f=>f.id===id);
-  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),letra:$("fLetra").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now()};
+  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),letra:$("fLetra").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",vitrine:$("fVitrine").checked,plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now()};
   close();
-  try{await db.doc("faixas/"+id).set(data);if(!old)logAuto("Nova faixa: "+data.titulo+(data.projeto?" ("+data.projeto+")":""));else if(+old.etapa!==data.etapa)logAuto(data.titulo+" passou para "+ETAPAS[data.etapa]+".");else if(+old.direitos!==data.direitos)logAuto(data.titulo+": direitos agora "+DIR[data.direitos].toLowerCase()+".")}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
+  try{await db.doc("faixas/"+id).set(data);pubVitrine(id,data);if(!old)logAuto("Nova faixa: "+data.titulo+(data.projeto?" ("+data.projeto+")":""));else if(+old.etapa!==data.etapa)logAuto(data.titulo+" passou para "+ETAPAS[data.etapa]+".");else if(+old.direitos!==data.direitos)logAuto(data.titulo+": direitos agora "+DIR[data.direitos].toLowerCase()+".")}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
 };
 $("fDel").onclick=async()=>{
   if(!S.canEdit)return;
   if(!delArm){delArm=true;$("fDel").textContent="Toque de novo para excluir";return}
-  const id=editId;close();try{await db.doc("faixas/"+id).delete()}catch(err){}
+  const id=editId;close();try{await db.doc("faixas/"+id).delete();deleteDoc(doc(fs,"vitrine",id)).catch(()=>{})}catch(err){}
 };
 
 document.addEventListener("click",async e=>{
@@ -237,7 +237,7 @@ document.addEventListener("click",async e=>{
   if(e.target.id==="clr"){S.etapa=-1;render();return}
   if(e.target.id==="add"){openSheet(null);return}
   const it=e.target.closest(".it");
-  if(it){openSheet(S.faixas.find(f=>f.id===it.dataset.id));return}
+  if(it){if(S.parceiro){openVer(it.dataset.id);return}openSheet(S.faixas.find(f=>f.id===it.dataset.id));return}
   const rm=e.target.closest("[data-rm]");
   if(rm&&db&&S.canEdit){await db.doc("pend/"+rm.dataset.rm).delete().catch(()=>{});return}
   const nr=e.target.closest("[data-nrm]");
@@ -260,18 +260,19 @@ document.addEventListener("submit",async e=>{
 
 
 // ---------- Equipe (só a Janaine) ----------
-const ROLE = { editor: "Editora", leitor: "Só leitura" };
+const ROLE = { editor: "Editora", leitor: "Equipe, só leitura", parceiro: "ONErpm: catálogo e números" };
 function equipe() {
   const ok = new Set(S.allowed.map(a => a.id));
   const ped = S.users.filter(u => u.status === "pending" && !ok.has((u.email || "").toLowerCase()));
   const imp = S.faixas.length === 0 ? `<div class="note"><b>Banco vazio.</b> Importe as faixas, frentes, pendências e números do app de teste. O arquivo fica com você, não no GitHub.<div class="acts"><label class="btn pri" style="display:inline-flex;align-items:center">Escolher o arquivo dados-iniciais.json<input type="file" id="impFile" accept="application/json,.json" hidden></label></div></div>` : "";
   return imp + temasEquipe() +
   `<h2 class="frh">Pedidos de acesso<span>${ped.length}</span></h2>` +
-  (ped.map(u => `<div class="pd"><div><div class="t">${esc(u.email)}</div><div class="acts"><button class="btn pri" data-a="liberar" data-r="editor" data-em="${esc(u.email)}" data-uid="${esc(u.id)}">Liberar para editar</button><button class="btn" data-a="liberar" data-r="leitor" data-em="${esc(u.email)}" data-uid="${esc(u.id)}">Só leitura</button><button class="btn" data-a="recusar" data-uid="${esc(u.id)}">Recusar</button></div></div></div>`).join("") || `<p class="empty">Nenhum pedido esperando. Quem criar conta no app aparece aqui.</p>`) +
+  (ped.map(u => `<div class="pd"><div><div class="t">${esc(u.email)}</div><div class="acts"><button class="btn pri" data-a="liberar" data-r="editor" data-em="${esc(u.email)}" data-uid="${esc(u.id)}">Liberar para editar</button><button class="btn" data-a="liberar" data-r="leitor" data-em="${esc(u.email)}" data-uid="${esc(u.id)}">Só leitura</button><button class="btn" data-a="liberar" data-r="parceiro" data-em="${esc(u.email)}" data-uid="${esc(u.id)}">ONErpm</button><button class="btn" data-a="recusar" data-uid="${esc(u.id)}">Recusar</button></div></div></div>`).join("") || `<p class="empty">Nenhum pedido esperando. Quem criar conta no app aparece aqui.</p>`) +
   `<h2 class="frh">Equipe<span>${S.allowed.length}</span></h2>` +
   S.allowed.slice().sort((a, b) => a.id.localeCompare(b.id)).map(a => `<div class="pd"><div><div class="t">${esc(a.id)}</div></div>${a.id === ADMIN_EMAIL ? `<span class="pill">Administradora</span>` : `<select data-a="papel" data-em="${esc(a.id)}" aria-label="Acesso de ${esc(a.id)}" class="sel">${Object.keys(ROLE).map(r => `<option value="${r}"${a.role === r ? " selected" : ""}>${ROLE[r]}</option>`).join("")}</select><button class="x" data-a="remover" data-em="${esc(a.id)}" aria-label="Remover ${esc(a.id)}">✕</button>`}</div>`).join("") +
+  `<p style="color:var(--mut);margin:10px 0">Editora: vê e muda tudo. Equipe, só leitura: vê tudo, sem mudar. ONErpm: vê só o catálogo, os próximos lançamentos marcados e os números, e ouve só os áudios "Para ouvir", nunca a master.</p><div class="acts"><button class="btn" data-sync>Atualizar o catálogo da ONErpm</button></div>` +
   `<h2 class="frh">Adicionar pessoas</h2><p style="color:var(--mut);margin:8px 0">Cole um ou mais e-mails. Quando a pessoa criar a conta com esse e-mail, entra direto.</p>
-  <form class="bar" id="eqform"><textarea id="eqEm" rows="2" placeholder="email@exemplo.com, outro@exemplo.com" aria-label="E-mails" style="flex:1 1 100%;min-height:60px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px"></textarea><select id="eqR" aria-label="Acesso"><option value="editor">Editora</option><option value="leitor" selected>Só leitura</option></select><button class="btn pri">Adicionar</button></form>`;
+  <form class="bar" id="eqform"><textarea id="eqEm" rows="2" placeholder="email@exemplo.com, outro@exemplo.com" aria-label="E-mails" style="flex:1 1 100%;min-height:60px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px"></textarea><select id="eqR" aria-label="Acesso"><option value="editor">Editora</option><option value="leitor" selected>Equipe, só leitura</option><option value="parceiro">ONErpm: catálogo e números</option></select><button class="btn pri">Adicionar</button></form>`;
 }
 
 document.addEventListener("click", async e => {
@@ -306,7 +307,7 @@ async function importar(d) {
     ops.slice(i, i + 400).forEach(([c, id, v]) => bt.set(doc(fs, c, id), v));
     await bt.commit();
   }
-  toast(ops.length + " registros importados.");
+  toast(ops.length + " registros importados."); await syncVitrine();
 }
 
 function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 3500); }
@@ -353,15 +354,15 @@ async function entrar(user) {
     if (!u.exists()) await setDoc(doc(fs, "users", user.uid), { email: em, status: role ? "active" : "pending", createdAt: serverTimestamp() });
   } catch (x) { return tela(`<h2>Não consegui abrir</h2><p>${esc(x.code || x.message)}</p><div class="acts"><button class="btn" data-l="out">Sair</button></div>`); }
   if (!role) return tela(`<h2>Pedido enviado</h2><p>Sua conta (${esc(em)}) está esperando a liberação da Janaine. Assim que ela liberar, é só abrir o app de novo.</p><div class="acts"><button class="btn pri" onclick="location.reload()">Já fui liberada</button><button class="btn" data-l="out">Sair</button></div>`);
-  S.canEdit = S.isAdmin || role === "editor";
+  S.canEdit = S.isAdmin || role === "editor"; S.parceiro = !S.isAdmin && role === "parceiro"; document.body.classList.toggle("parc", S.parceiro);
   document.body.classList.remove("out");
-  $("quem").textContent = em + (S.canEdit ? "" : " · só leitura");
+  $("quem").textContent = em + (S.parceiro ? " · catálogo e números" : S.canEdit ? "" : " · só leitura");
   $("main").innerHTML = `<p class="empty">Abrindo os dados do selo…</p>`;
-  let got = 0; const ready = () => { if (++got >= 4) S.ok = true; render(); };
+  let got = 0; const ready = () => { if (++got >= (S.parceiro ? 2 : 4)) S.ok = true; render(); };
   const sub = (col, key) => { let first = true; subs.push(onSnapshot(collection(fs, col), s => { S[key] = s.docs.map(d => ({ id: d.id, ...d.data() })); if (first) { first = false; ready(); } else render(); }, () => { if (first) { first = false; ready(); } })); };
-  sub("faixas", "faixas"); sub("pend", "pend"); sub("nums", "nums"); sub("frentes", "frentes");
+  if (S.parceiro) { sub("vitrine", "vitrine"); sub("nums", "nums"); } else { sub("faixas", "faixas"); sub("pend", "pend"); sub("nums", "nums"); sub("frentes", "frentes"); }
   subs.push(onSnapshot(collection(fs, "streams"), s => { S.streams = s.docs.map(d => ({ id: d.id, ...d.data() })); if ((S.view === "numeros" || S.view === "catalogo") && S.ok) render(); }, () => {}));
-  subs.push(onSnapshot(collection(fs, "diario"), s => { S.diario = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "diario" && S.ok && !diarioDigitando()) render(); }, () => {}));
+  if (!S.parceiro) subs.push(onSnapshot(collection(fs, "diario"), s => { S.diario = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "diario" && S.ok && !diarioDigitando()) render(); }, () => {}));
   subs.push(onSnapshot(collection(fs, "temas"), s => { S.temas = s.docs.map(d => ({ id: d.id, ...d.data() })); if (!S.temasEd && S.ok) render(); }, () => {}));
   if (S.isAdmin) {
     subs.push(onSnapshot(collection(fs, "users"), s => { S.users = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "equipe") render(); }));
@@ -392,7 +393,7 @@ $("fTemas").addEventListener("keydown", e => { if (e.target.id === "novoTema" &&
 const tam = b => b > 1e6 ? (b / 1e6).toFixed(1).replace(".", ",") + " MB" : Math.round(b / 1e3) + " KB";
 function renderArq(f) {
   const L = f?.arquivos || [];
-  const lista = L.map((a, i) => `<div class="au"><div class="h"><span><b>${esc(TIPO[a.tipo] || "Áudio")}</b> · ${esc(a.nome)} · ${tam(a.tam || 0)}</span>${S.canEdit ? `<span><button type="button" class="btn" data-tr="${i}" style="min-height:36px;padding:4px 12px">Transcrever</button><button type="button" class="x" data-rmarq="${i}" aria-label="Remover ${esc(a.nome)}">✕</button></span>` : ""}</div><audio controls preload="none" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}"></audio></div>`).join("");
+  const lista = L.map((a, i) => `<div class="au"><div class="h"><span><b>${esc(TIPO[a.tipo] || "Áudio")}</b> · ${esc(a.nome)} · ${tam(a.tam || 0)}</span>${S.canEdit ? `<span><button type="button" class="btn" data-tr="${i}" style="min-height:36px;padding:4px 12px">Transcrever</button><button type="button" class="x" data-rmarq="${i}" aria-label="Remover ${esc(a.nome)}">✕</button></span>` : ""}</div><audio controls controlsList="nodownload" oncontextmenu="return false" preload="none" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}"></audio></div>`).join("");
   const up = !S.canEdit ? "" : f ? `<div class="up"><select id="upTipo" aria-label="Tipo do áudio"><option value="ouvir">Para ouvir (MP3)</option><option value="master">Master (WAV)</option><option value="outro">Outro</option></select><label class="btn">Enviar áudio<input type="file" id="upFile" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff" hidden></label><span id="upMsg" style="color:var(--mut);font-size:14px"></span></div>` : `<p style="color:var(--mut);margin:0;font-size:14px">Salve a faixa primeiro para enviar áudios.</p>`;
   $("arq").innerHTML = (lista || (S.canEdit ? "" : `<p style="color:var(--mut);margin:0;font-size:14px">Nenhum áudio ainda.</p>`)) + up;
 }
@@ -400,14 +401,15 @@ document.addEventListener("change", async e => {
   if (e.target.id !== "upFile" || !S.canEdit || !editId) return;
   const file = e.target.files[0]; if (!file) return;
   const id = editId, tipo = $("upTipo").value, msg = $("upMsg");
-  const path = "faixas/" + id + "/" + Date.now() + "-" + file.name.replace(/[^\w.\-]+/g, "_");
+  const path = "faixas/" + id + "/" + tipo + "/" + Date.now() + "-" + file.name.replace(/[^\w.\-]+/g, "_");
   const task = uploadBytesResumable(sref(st, path), file, { contentType: file.type || "audio/wav" });
   task.on("state_changed", s => { if (msg) msg.textContent = "Enviando… " + Math.round(s.bytesTransferred / s.totalBytes * 100) + "%"; },
     err => { if (msg) msg.textContent = "Não deu certo: " + err.code; },
     async () => {
       const url = await getDownloadURL(task.snapshot.ref);
       const f = S.faixas.find(x => x.id === id);
-      await updateDoc(doc(fs, "faixas", id), { arquivos: [...(f?.arquivos || []), { nome: file.name, tipo, path, url, tam: file.size }] });
+      const arquivos = [...(f?.arquivos || []), { nome: file.name, tipo, path, url, tam: file.size }];
+      await updateDoc(doc(fs, "faixas", id), { arquivos }); pubVitrine(id, { ...f, arquivos });
       toast("Áudio enviado."); logAuto("Áudio enviado: " + (f?.titulo || "") + " (" + (TIPO[tipo] || "") + ").");
     });
 });
@@ -415,7 +417,7 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("[data-rmarq]"); if (!b || !S.canEdit || !editId) return;
   if (b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = "Remover?"; return; }
   const f = S.faixas.find(x => x.id === editId); const L = (f?.arquivos || []).slice(); const [a] = L.splice(+b.dataset.rmarq, 1);
-  await updateDoc(doc(fs, "faixas", editId), { arquivos: L });
+  await updateDoc(doc(fs, "faixas", editId), { arquivos: L }); pubVitrine(editId, { ...f, arquivos: L });
   if (a?.path) deleteObject(sref(st, a.path)).catch(() => {});
 });
 // mantém a lista de áudios em dia com o que chega do banco, sem mexer no que está sendo digitado
@@ -643,14 +645,17 @@ function streamsDa(f) { // soma dos relatórios da ONErpm importados, por ISRC o
   return achou ? n : null;
 }
 function catalogo() {
-  let L = S.faixas.filter(f => +f.etapa === 5);
+  const BASE = S.parceiro ? S.vitrine : S.faixas;
+  let L = BASE.filter(f => +f.etapa === 5);
   if (S.tema) L = L.filter(f => (f.temas || []).includes(S.tema));
   const q = norm(S.q); if (q) L = L.filter(f => norm([f.titulo, f.artista, f.compositor, f.letra, ...(f.temas || [])].join(" ")).includes(q));
   L.sort((a, b) => (b.data || "").localeCompare(a.data || "") || (a.titulo || "").localeCompare(b.titulo || "", "pt"));
   const temas = [...new Set([...temasAtivos().map(t => t.nome), ...S.faixas.flatMap(f => f.temas || [])])];
-  const semLetra = S.faixas.filter(f => +f.etapa === 5 && !(f.letra || "").trim()).length;
-  return `<div class="bar"><input id="q" type="search" placeholder="Buscar no catálogo" value="${esc(S.q)}" aria-label="Buscar no catálogo"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${temas.map(t => `<option${S.tema === t ? " selected" : ""}>${esc(t)}</option>`).join("")}</select><button class="btn" id="copiaCat">Copiar lista para pitching</button><button class="btn pri ed" id="addCat">Nova faixa lançada</button></div>
-  <p style="color:var(--mut);margin:0 0 6px">${L.length} ${L.length === 1 ? "faixa" : "faixas"}${S.tema ? " com o tema " + esc(S.tema) : " no catálogo"}${semLetra ? ` · ${semLetra} ainda sem letra` : ""}. Toque numa faixa para ver a letra, os temas e o áudio.</p>` +
+  const semLetra = S.parceiro ? 0 : S.faixas.filter(f => +f.etapa === 5 && !(f.letra || "").trim()).length;
+  const novos = BASE.filter(f => +f.etapa < 5 && (S.parceiro || f.vitrine)).sort((a, b) => (a.data || "9").localeCompare(b.data || "9"));
+  const novosH = novos.length ? `<h2 class="frh">Próximos lançamentos<span>${novos.length}</span></h2>` + novos.map(f => `<button class="it" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista, f.data ? "previsto para " + fmt(f.data) : "data a definir"].filter(Boolean).join(" · "))}</div>${(f.temas || []).length ? `<div class="tg">${esc(f.temas.join(" · "))}</div>` : ""}</div></button>`).join("") + `<h2 class="frh">Já lançadas<span>${L.length}</span></h2>` : "";
+  return (S.parceiro ? `<p style="margin:0 0 10px">Catálogo do selo Músicas que Evangelizam. Toque numa faixa para ouvir, ver a letra e os temas.</p>` : "") + `<div class="bar"><input id="q" type="search" placeholder="Buscar no catálogo" value="${esc(S.q)}" aria-label="Buscar no catálogo"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${temas.map(t => `<option${S.tema === t ? " selected" : ""}>${esc(t)}</option>`).join("")}</select><button class="btn" id="copiaCat">Copiar lista para pitching</button>${S.canEdit ? `<button class="btn pri" id="addCat">Nova faixa lançada</button>` : ""}</div>
+  <p style="color:var(--mut);margin:0 0 6px">${L.length} ${L.length === 1 ? "faixa" : "faixas"}${S.tema ? " com o tema " + esc(S.tema) : " no catálogo"}${semLetra ? ` · ${semLetra} ainda sem letra` : ""}. Toque numa faixa para ver a letra, os temas e o áudio.</p>` + novosH +
   (L.map(f => { const st = streamsDa(f);
     const num = st !== null ? nf(st) + " streams (ONErpm)" : f.plays ? nf(f.plays) + " plays no Spotify" + (f.playsData ? " em " + fmt(f.playsData) : "") : "";
     return `<button class="it" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista, f.data ? fmt(f.data) : "", f.isrc].filter(Boolean).join(" · "))}</div><div class="tg">${esc((f.temas || []).join(" · ") || "Sem tema")}${(f.letra || "").trim() ? "" : " · sem letra"}</div></div><div class="r">${num ? `<span class="m">${num}</span>` : ""}</div></button>`; }).join("") || `<p class="empty">Nenhuma faixa lançada ${S.tema || S.q ? "com esse filtro" : "ainda"}.</p>`);
@@ -775,3 +780,31 @@ function relatorio() {
   <div class="rel-pe">Janaine Pavani · Diretora artística · Selo Músicas que Evangelizam · gerado em ${fmt(hoje())}</div>
   </div>`;
 }
+
+
+// ---------- Vitrine da ONErpm: cópia só com o que parceiros podem ver ----------
+// Entram as faixas lançadas e as marcadas "Mostrar para a ONErpm". Só áudios "Para ouvir", nunca a master.
+function pubVitrine(id, f) {
+  if (!S.canEdit || !f) return Promise.resolve();
+  if (!(+f.etapa === 5 || f.vitrine)) return deleteDoc(doc(fs, "vitrine", id)).catch(() => {});
+  const v = { titulo: f.titulo || "", artista: f.artista || "", compositor: f.compositor || "", data: f.data || "", isrc: f.isrc || "", link: f.link || "",
+    temas: f.temas || [], letra: f.letra || "", etapa: +f.etapa || 0, plays: f.plays ?? null, playsData: f.playsData || "",
+    arquivos: (f.arquivos || []).filter(a => a.tipo === "ouvir").map(a => ({ nome: a.nome, tipo: a.tipo, url: a.url })) };
+  return setDoc(doc(fs, "vitrine", id), v).catch(() => {});
+}
+async function syncVitrine() { for (const f of S.faixas) await pubVitrine(f.id, f); }
+function openVer(id) {
+  const f = S.vitrine.find(x => x.id === id); if (!f) return;
+  const au = (f.arquivos || []).filter(a => /^https:\/\//.test(a.url));
+  $("ver").innerHTML = `<div class="pane"><h3>${esc(f.titulo)}</h3><p style="color:var(--mut);margin:0 0 12px">${esc([f.artista, f.compositor && "comp. " + f.compositor, +f.etapa === 5 ? (f.data ? "lançada em " + fmt(f.data) : "lançada") : (f.data ? "previsto para " + fmt(f.data) : "em breve"), f.isrc && "ISRC " + f.isrc].filter(Boolean).join(" · "))}</p>
+  ${au.map(a => `<div class="au"><div class="h"><b>${esc(a.nome)}</b></div><audio controls controlsList="nodownload" oncontextmenu="return false" preload="none" src="${esc(a.url)}"></audio></div>`).join("") || `<p style="color:var(--mut)">Áudio ainda não disponível.</p>`}
+  ${(f.temas || []).length ? `<div class="f"><label>Temas</label><div class="tm">${f.temas.map(t => `<button type="button" class="on" disabled>${esc(t)}</button>`).join("")}</div></div>` : ""}
+  ${f.link ? `<p><a class="lnk" href="${esc(f.link)}" target="_blank" rel="noopener">Abrir na plataforma</a></p>` : ""}
+  ${(f.letra || "").trim() ? `<div class="f"><label>Letra</label><div style="white-space:pre-wrap;line-height:1.6">${esc(f.letra)}</div></div>` : ""}
+  <div class="acts"><button class="btn pri" type="button" data-fechaver>Fechar</button></div></div>`;
+  $("ver").classList.add("open");
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-fechaver]") || e.target.id === "ver") { $("ver").classList.remove("open"); $("ver").innerHTML = ""; } });
+document.addEventListener("click", async e => {
+  if (e.target.closest("[data-sync]") && S.isAdmin) { const b = e.target.closest("[data-sync]"); b.disabled = true; b.textContent = "Atualizando…"; await syncVitrine(); b.disabled = false; b.textContent = "Atualizar o catálogo da ONErpm"; toast("Catálogo da ONErpm atualizado."); }
+});
