@@ -720,8 +720,8 @@ function streamsBox() {
   if (!S.mesSt && M.length > 1) S.mesSt = "*"; // abre somando todos os meses: o mês mais recente costuma vir incompleto
   let m = M.find(x => x.mes === S.mesSt) || M[0];
   if (S.mesSt === "*" && M.length) { // soma de todos os meses importados
-    const T = { mes: "*", total: 0, redes: 0, lojas: {}, lojasRedes: {}, faixas: {} };
-    for (const x of M) { T.total += x.total || 0; T.redes += x.redes || 0;
+    const T = { mes: "*", total: 0, redes: 0, lojas: {}, lojasRedes: {}, criacoes: {}, faixas: {} };
+    for (const x of M) { T.total += x.total || 0; T.redes += x.redes || 0; for (const [l, q] of Object.entries(x.criacoes || {})) T.criacoes[l] = (T.criacoes[l] || 0) + q;
       for (const [l, q] of Object.entries(x.lojas || {})) T.lojas[l] = (T.lojas[l] || 0) + q;
       for (const [l, q] of Object.entries(x.lojasRedes || {})) T.lojasRedes[l] = (T.lojasRedes[l] || 0) + q;
       for (const [k, f] of Object.entries(x.faixas || {})) { const F = T.faixas[k] ??= { ...f, qtd: 0, redes: 0, lojas: {} }; F.qtd += f.qtd || 0; F.redes += f.redes || 0; for (const [l, q] of Object.entries(f.lojas || {})) F.lojas[l] = (F.lojas[l] || 0) + q; } }
@@ -741,7 +741,7 @@ function streamsBox() {
   <p style="color:var(--mut);font-size:13px;margin:4px 0 8px">${m.mes === "*" ? "Soma dos meses importados. O mês mais recente costuma vir incompleto: o Spotify e outras plataformas informam com um ou dois meses de atraso. " : ""}${m.arquivo ? "Arquivo " + esc(m.arquivo) + " · " : ""}${m.importado ? "importado em " + fmt(isoD(new Date(m.importado))) : ""}</p>
   <p style="color:var(--mut);margin:6px 0 2px;font-weight:600">Plataformas de música</p>
   ${lojas.map(([l, q]) => `<div style="margin:6px 0;cursor:pointer" data-platst="${esc(l)}" title="Ver as faixas mais ouvidas em ${esc(l)}"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}</span><b>${nf(Math.round(q))}</b></div><div style="height:10px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / max * 100).toFixed(1)}%;background:var(--ocre);border-radius:6px"></div></div></div>`).join("")}
-  ${m.redes ? `<p style="color:var(--mut);margin:16px 0 2px;font-weight:600">Redes sociais: as músicas usadas em vídeos (${nf(Math.round(m.redes))})</p>` + Object.entries(m.lojasRedes || {}).sort((a, b) => b[1] - a[1]).map(([l, q]) => `<div style="margin:6px 0;cursor:pointer" data-platst="${esc(l)}"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}</span><b>${nf(Math.round(q))}</b></div><div style="height:10px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / Math.max(...Object.values(m.lojasRedes)) * 100).toFixed(1)}%;background:var(--gold);border-radius:6px"></div></div></div>`).join("") : ""}
+  ${m.redes ? `<p style="color:var(--mut);margin:16px 0 2px;font-weight:600">Redes sociais: as músicas usadas em vídeos (${nf(Math.round(m.redes))})</p>` + Object.entries(m.lojasRedes || {}).sort((a, b) => b[1] - a[1]).map(([l, q]) => `<div style="margin:6px 0;cursor:pointer" data-platst="${esc(l)}"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}${l === "TikTok" ? " (visualizações)" : ""}${(m.criacoes || {})[l] ? " · " + nf((m.criacoes || {})[l]) + " vídeos criados com as músicas" : ""}</span><b>${nf(Math.round(q))}</b></div><div style="height:10px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / Math.max(...Object.values(m.lojasRedes)) * 100).toFixed(1)}%;background:var(--gold);border-radius:6px"></div></div></div>`).join("") : ""}
   <div class="bar" style="margin:14px 0 0"><select id="platSt" aria-label="Ver as faixas por plataforma">${[["", "Todas as plataformas de música"], ...plats.map(p => [p, p])].map(([k, t]) => `<option value="${esc(k)}"${pl === k ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>${!temPorLoja && plats.length ? `<p style="color:var(--mut);font-size:13px;margin:4px 0">Para ver as faixas por plataforma, importe o relatório de novo: a importação antiga não guardou essa divisão.</p>` : ""}
   <p style="color:var(--mut);margin:10px 0 4px;font-weight:600">${pl ? esc(pl) + ": " : ""}${m.mes === "*" ? "Faixas no período, da mais ouvida para a menos ouvida" : "Faixas no mês, da mais ouvida para a menos ouvida"} (${todasF.length})</p>${top.map((x, i) => `<button class="pd stl" data-st="${esc(x.isrc || "")}" data-stt="${esc(x.titulo || "")}"><div style="width:26px;color:var(--mut)">${i + 1}</div><div style="flex:1"><div class="t">${esc(x.titulo)}</div><div style="color:var(--mut);font-size:13px">${esc(separaCreditos(x.artista).artista || x.artista || "")}${x.redes ? " · " + nf(Math.round(x.redes)) + " em vídeos nas redes" : ""}</div></div><b>${nf(Math.round(val(x)))}</b></button>`).join("")}${imp}`;
 }
@@ -772,16 +772,19 @@ document.addEventListener("change", async e => {
       if (hi < 0) continue;
       const H = rows[hi].map(c => norm(c));
       const idx = re => H.findIndex(h => re.test(h));
-      col = { titulo: idx(/^track title|^titulo da faixa|^track$|^title$|^titulo$/), isrc: idx(/^isrc/) >= 0 ? idx(/^isrc/) : idx(/^id$/), artista: idx(/^artist|^artista/), loja: idx(/^store|^loja|^plataforma/), mes: idx(/transaction month|mes da transacao|^month|^mes/), qtd: idx(/^quant/), tipo: idx(/sale type|tipo de venda/) };
+      col = { titulo: idx(/^track title|^titulo da faixa|^track$|^title$|^titulo$/), isrc: idx(/^isrc/) >= 0 ? idx(/^isrc/) : idx(/^id$/), artista: idx(/^artist|^artista/), loja: idx(/^store|^loja|^plataforma/), mes: idx(/transaction month|mes da transacao|^month|^mes/), qtd: idx(/^quant/), tipo: idx(/sale type|tipo de venda/), views: idx(/^views$|^visualiza/), cria: idx(/^creations$|^criac/) };
       linhas = rows.slice(hi + 1); break;
     }
     if (!linhas || col.qtd < 0 || col.loja < 0) throw new Error("não achei as colunas Store e Quantity. Use o formato Detalhado.");
     const porMes = {};
     for (const r of linhas) {
-      const q = +String(r[col.qtd]).replace(/[^\d.\-]/g, "") || 0; if (!q) continue;
+      const num = c => c >= 0 ? (+String(r[c]).replace(/[^\d.\-]/g, "") || 0) : 0;
+      const cria = num(col.cria); let q = num(col.qtd); if (!q) q = num(col.views); // TikTok informa visualizações, não streams
+      if (!q && !cria) continue;
       const mes = mesDe(r[col.mes]) || "sem-mes"; const M = porMes[mes] ??= { mes, total: 0, redes: 0, lojas: {}, lojasRedes: {}, faixas: {} };
       const loja = LOJA(r[col.loja]); const rede = REDE(loja); const isrc = col.isrc >= 0 ? String(r[col.isrc]).toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
       const titulo = col.titulo >= 0 ? String(r[col.titulo]).trim() : ""; const k = isrc || chave(titulo) || "sem-titulo";
+      if (cria) { M.criacoes = M.criacoes || {}; M.criacoes[loja] = (M.criacoes[loja] || 0) + cria; }
       if (rede) { M.redes += q; M.lojasRedes[loja] = (M.lojasRedes[loja] || 0) + q; } else { M.total += q; M.lojas[loja] = (M.lojas[loja] || 0) + q; }
       const F = M.faixas[k] ??= { titulo: titulo || isrc, isrc, artista: col.artista >= 0 ? String(r[col.artista]).trim() : "", qtd: 0, redes: 0, lojas: {} }; if (rede) F.redes += q; else F.qtd += q; F.lojas[loja] = (F.lojas[loja] || 0) + q;
     }
@@ -1050,7 +1053,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "11/12 13h50";
+const VERSAO = "11/12 13h55";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
