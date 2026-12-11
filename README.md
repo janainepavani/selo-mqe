@@ -24,6 +24,6 @@ O botão Transcrever usa o Whisper (modelo `Xenova/whisper-small`, via transform
 2. Regras: copiar `firestore.rules` no console do Firebase (Firestore Database, aba Regras) e `storage.rules` (Storage, aba Regras) e publicar.
    Storage: ativar no plano Blaze (já ativo), região southamerica-east1. Os áudios ficam em `faixas/{id}/`.
 3. Hospedagem: GitHub Pages deste repositório (branch main, pasta raiz).
-4. Endereço: `selomqe.janainepavani.com` (arquivo CNAME). No DNS do domínio, registro CNAME `selomqe` apontando para `janainepavani.github.io`. No GitHub Pages, marcar Enforce HTTPS.
-5. Firebase Authentication, Configurações, Domínios autorizados: adicionar `selomqe.janainepavani.com` e `janainepavani.github.io`.
+4. Endereço: `musicasqueevangelizam.janainepavani.com` (arquivo CNAME). No DNS do domínio, registro CNAME `musicasqueevangelizam` apontando para `janainepavani.github.io`. No GitHub Pages, marcar Enforce HTTPS.
+5. Firebase Authentication, Configurações, Domínios autorizados: adicionar `musicasqueevangelizam.janainepavani.com` e `janainepavani.github.io`.
 6. Primeiro acesso da Janaine: criar conta, confirmar o e-mail e, na aba Equipe, escolher o arquivo `dados-iniciais.json` (fica fora do repositório, porque o repositório é público).

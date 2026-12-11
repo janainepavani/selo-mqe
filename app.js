@@ -288,7 +288,7 @@ function equipe() {
   temasEquipe();
 }
 const tsMs = t => !t ? 0 : typeof t === "number" ? t : t.toMillis ? t.toMillis() : t.seconds ? t.seconds * 1000 : 0;
-const URL_APP = "https://selomqe.janainepavani.com";
+const URL_APP = "https://musicasqueevangelizam.janainepavani.com";
 async function avisar(em, r) {
   const txt = `Olá! Seu acesso ao app do selo Músicas que Evangelizam foi liberado (${ROLE[r]}). Entre em ${URL_APP} com o e-mail ${em} e a senha que você criou.`;
   try { await navigator.clipboard.writeText(txt); return true; } catch (x) { return false; }
