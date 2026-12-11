@@ -67,6 +67,7 @@ button{cursor:pointer}
 </header>
 <nav class="tabs wrap" id="tabs">
   <a href="#faixas" data-v="faixas">Faixas</a>
+  <a href="#proximos" data-v="proximos">Próximos lançamentos</a>
   <a href="#catalogo" data-v="catalogo">Catálogo</a>
   <a href="#calendario" data-v="calendario">Calendário</a>
   <a href="#pendencias" data-v="pendencias">Pendências</a>
@@ -141,6 +142,7 @@ body.parc .tabs a:not([data-v=catalogo]):not([data-v=numeros]){display:none}
 .capa{max-width:180px;border-radius:8px;display:block;margin-top:6px}.opc{border-top:1px solid #e3ebe5;padding-top:10px}.opc .chk{margin:6px 0;display:flex;justify-content:flex-start;text-align:left;font-size:15px;font-weight:600}.f .opc .chk input,.opc .chk input{width:22px;height:22px;min-height:0;padding:0;flex:none}.sglcampos{padding-left:32px}
 .one{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:6px 0;cursor:pointer}.one .k{font-size:13px;font-weight:600;color:var(--mut)}.one .v{grid-column:1;white-space:pre-line;font-size:15px}.one .ok{grid-row:1/3;grid-column:2;align-self:center;font-size:13px;font-weight:600;color:var(--mid)}.one.feito{opacity:.6}.one.ultimo{opacity:1;border-color:var(--ocre)}
 .f .chk input{width:22px;height:22px;min-height:0;padding:0;flex:none}.f .chk{justify-content:flex-start;text-align:left}
+.prx{display:flex;align-items:center;gap:8px}.prx .btn{flex:none}
 .vck{display:flex;flex-wrap:wrap;gap:4px 16px}.vck .chk{margin:0}
 .au select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;width:100%}
 body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
@@ -216,6 +218,7 @@ body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
     <div class="f"><label for="fIsrc">ISRC</label><input id="fIsrc" placeholder="BRXXX2600001" autocapitalize="characters"></div>
     <div class="f"><label for="fLink">Link (Spotify ou outro)</label><input id="fLink" type="url" placeholder="https://open.spotify.com/…"></div>
   </div>
+  <label class="chk"><input type="checkbox" id="fEnv"> Já foi enviada para a ONErpm (vai para Próximos lançamentos)</label>
   <label class="chk"><input type="checkbox" id="fVitrine"> Mostrar para a ONErpm (as lançadas já aparecem sempre)</label>
   <div class="f"><label for="fNotas">Notas</label><textarea id="fNotas"></textarea></div>
   <div class="f"><label>Áudios</label><div id="arq"></div></div>

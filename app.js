@@ -94,8 +94,9 @@ function rule(){
   $("sum").textContent=S.ok?`${vis().length} faixas ${S.fr?"em "+frNome(S.fr):"no fluxo"} · ${abertas} pendências abertas`:"Carregando o selo…";
 }
 
+const proxL=()=>vis().filter(f=>f.enviado&&+f.etapa<5);
 function faixas(){
-  let L=vis().slice();
+  let L=S.etapa>=0?vis().slice():vis().filter(f=>!f.enviado&&+f.etapa<5);
   if(S.tema)L=L.filter(f=>(f.temas||[]).includes(S.tema));
   if(S.etapa>=0)L=L.filter(f=>+f.etapa===S.etapa);
   const q=S.q.toLowerCase();
@@ -112,6 +113,15 @@ function faixas(){
   return banner+banner2+novoPed+`<div class="bar"><input id="q" type="search" placeholder="Buscar faixa, artista, tema ou trecho da letra" value="${esc(S.q)}" aria-label="Buscar"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${[...new Set([...temasAtivos().map(t=>t.nome),...S.faixas.flatMap(f=>f.temas||[])])].map(t=>`<option${S.tema===t?" selected":""}>${esc(t)}</option>`).join("")}</select><button class="btn pri ed" id="add">Nova faixa</button>${filtro}</div>`+
   (L.length?blocos:`<p class="empty">Nenhuma faixa ${S.q||S.etapa>=0||S.fr?"com esse filtro":"ainda"}.</p>`);
 }
+function proximos(){
+  const L=proxL().sort((a,b)=>(a.data||"9").localeCompare(b.data||"9")||(a.titulo||"").localeCompare(b.titulo||"","pt")),h=hoje();
+  const ordem=FR().map(f=>f.id).concat([""]),porFr={};L.forEach(f=>{const k=ordem.includes(f.frente)?f.frente:"";(porFr[k]??=[]).push(f)});
+  const item=f=>`<div class="prx"><button class="it" data-id="${esc(f.id)}" style="flex:1;min-width:0">${f.data?`<div class="dt">${+f.data.split("-")[2]}<small>${MES[+f.data.split("-")[1]-1]}</small></div>`:`<div class="dt" style="font-size:13px">sem<small>data</small></div>`}<div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.projeto,f.isrc].filter(Boolean).join(" · "))}</div><div class="tg">${esc(["Enviada à ONErpm em "+fmt(f.enviado),f.data&&f.data<=h?"a data já passou":""].filter(Boolean).join(" · "))}</div></div></button>${S.canEdit?`<button type="button" class="btn" data-online="${esc(f.id)}">Já está no ar</button>`:""}</div>`;
+  return `<div class="cal"><p class="m" style="color:var(--mut);margin:0 0 10px">Músicas já enviadas para a ONErpm, esperando a data de lançamento. Quando estiver no ar, toque em "Já está no ar" e ela vai para o Catálogo.</p>`+
+  (L.length?ordem.filter(k=>porFr[k]).map(k=>(S.fr?"":`<h2 class="frh">${esc(frNome(k))}<span>${porFr[k].length}</span></h2>`)+`<section class="grp">${porFr[k].map(item).join("")}</section>`).join(""):`<p class="empty">Nenhuma música enviada à ONErpm esperando lançamento${S.fr?" nesta frente":""}. Na ficha da faixa, marque "Já foi enviada para a ONErpm".</p>`)+`</div>`;
+}
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-online]");if(!b||!S.canEdit)return;const f=S.faixas.find(x=>x.id===b.dataset.online);if(!f)return;
+  try{await updateDoc(doc(fs,"faixas",f.id),{etapa:5,data:f.data||hoje()});pubVitrine(f.id,{...f,etapa:5});logAuto(f.titulo+" está no ar e foi para o Catálogo.");toast(f.titulo+" foi para o Catálogo.")}catch(x){toast("Não deu certo: "+(x.code||x.message))}});
 function projetos(L){
   const g={};L.forEach(f=>{(g[f.projeto||"Sem projeto"]??=[]).push(f)});
   const ks=Object.keys(g).sort((a,b)=>a.localeCompare(b,"pt"));
@@ -191,13 +201,13 @@ function render(){
   badgeEq();
   if(!S.ok)return;
   const ae=document.activeElement,keepQ=ae&&ae.id==="q",pos=keepQ?ae.selectionStart:0;
-  $("main").innerHTML=({faixas,calendario,pendencias,numeros,equipe,diario,catalogo,relatorio,videos})[S.view]();
+  $("main").innerHTML=({faixas,proximos,calendario,pendencias,numeros,equipe,diario,catalogo,relatorio,videos})[S.view]();
   if(keepQ){const q=$("q");q.focus();q.setSelectionRange(pos,pos)}
   if(S.view==="numeros"){ro.disconnect();ro.observe($("chart"));chart()}
   $("projs").innerHTML=[...new Set(S.faixas.map(f=>f.projeto).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join("");
 }
 
-function route(){const h=location.hash.slice(1);if(S.parceiro){S.view=h==="numeros"?"numeros":"catalogo";render();return}S.view=(["faixas","catalogo","calendario","pendencias","numeros","diario","relatorio"].includes(h)||(h==="equipe"&&S.isAdmin))?h:"faixas";render()}
+function route(){const h=location.hash.slice(1);if(S.parceiro){S.view=h==="numeros"?"numeros":"catalogo";render();return}S.view=(["faixas","proximos","catalogo","calendario","pendencias","numeros","diario","relatorio"].includes(h)||(h==="equipe"&&S.isAdmin))?h:"faixas";render()}
 addEventListener("hashchange",route);
 
 function openSheet(f){
@@ -208,7 +218,7 @@ function openSheet(f){
   $("fTitulo").value=f?.titulo||"";$("fProjeto").value=f?.projeto||"";$("fArtista").value=f?.artista||"";
   $("fEtapa").value=f?+f.etapa:(S.etapa>=0?S.etapa:0);$("fDireitos").value=f?+f.direitos||0:0;
   $("fCompositor").value=f?.compositor||"";$("fTipo").value=f?.tipo||"A confirmar";
-  $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";$("fIsrc").value=f?.isrc||"";$("fVitrine").checked=!!f?.vitrine;$("fLink").value=f?.link||"";
+  $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";$("fIsrc").value=f?.isrc||"";$("fVitrine").checked=!!f?.vitrine;$("fEnv").checked=!!f?.enviado;$("fLink").value=f?.link||"";
   $("fLetra").value=f?.letra||"";$("fDrive").value=f?.drive||"";fTemas=(f?.temas||[]).slice();fTemasOff=[];if($("tmMsg"))$("tmMsg").textContent="";
   fVideos=JSON.parse(JSON.stringify(f?.videos||[]));renderVid();setDrive();renderTemas();renderArq(f);renderTr();$("fFicha").value=f?.ficha||"";$("fPitch").value=f?.pitch||"";renderApv(f);renderPed(f);if(f)marcarVisto(f.id);
   $("fDel").style.display=f?"":"none";$("fDel").textContent="Excluir";
@@ -226,7 +236,8 @@ document.addEventListener("focusout",e=>{if(e.target.id==="frIn")setTimeout(()=>
 $("form").onsubmit=async e=>{
   e.preventDefault();if(!db||!S.canEdit)return;
   const id=editId||nid(),old=S.faixas.find(f=>f.id===id);
-  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),videos:fVideos.filter(v=>v.yt||v.onde||v.tipo).map(v=>({tipo:v.tipo||"Clipe oficial",yt:/^https:\/\//.test(v.yt||"")?v.yt.trim():"",onde:(v.onde||"").trim(),pub:!!v.pub,cid:!!v.cid,spot:!!v.spot})),letra:$("fLetra").value.trim(),pitch:$("fPitch").value.trim(),ficha:$("fFicha").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",vitrine:$("fVitrine").checked,plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now()};
+  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),videos:fVideos.filter(v=>v.yt||v.onde||v.tipo).map(v=>({tipo:v.tipo||"Clipe oficial",yt:/^https:\/\//.test(v.yt||"")?v.yt.trim():"",onde:(v.onde||"").trim(),pub:!!v.pub,cid:!!v.cid,spot:!!v.spot})),letra:$("fLetra").value.trim(),pitch:$("fPitch").value.trim(),ficha:$("fFicha").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",vitrine:$("fVitrine").checked,plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now(),enviado:$("fEnv").checked?(old?.enviado||hoje()):""};
+  if(old){const{id:_i,...resto}=old;for(const k in resto)if(!(k in data))data[k]=resto[k]}
   close();
   try{await db.doc("faixas/"+id).set(data);pubVitrine(id,data);if(old&&(data.videos||[]).length>(old.videos||[]).length)logAuto("Vídeo registrado: "+data.titulo+".");if(!old)logAuto("Nova faixa: "+data.titulo+(data.projeto?" ("+data.projeto+")":""));else if(+old.etapa!==data.etapa)logAuto(data.titulo+" passou para "+ETAPAS[data.etapa]+".");else if(+old.direitos!==data.direitos)logAuto(data.titulo+": direitos agora "+DIR[data.direitos].toLowerCase()+".")}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
 };
@@ -1062,7 +1073,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "11/12 19h40";
+const VERSAO = "11/12 19h55";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
