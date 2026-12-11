@@ -10,7 +10,7 @@ Web app (PWA) para gerir o selo: faixas por frente e por etapa (da origem ao lan
 
 ## Dados (Firestore)
 - `frentes/{id}`: nome, ordem
-- `faixas/{id}`: titulo, frente (id), projeto, artista, compositor, tipo, etapa (0 a 5: Origem, Curadoria, Pós-produção, Aprovação, Preparação, Lançado), direitos (0 pendente, 1 em liberação, 2 liberado), data (AAAA-MM-DD), notas, criado
+- `faixas/{id}`: titulo, letra, temas (lista), drive (link da pasta), arquivos [{nome, tipo (`ouvir` | `master` | `outro`), path, url, tam}], frente (id), projeto, artista, compositor, tipo, etapa (0 a 5: Origem, Curadoria, Pós-produção, Aprovação, Preparação, Lançado), direitos (0 pendente, 1 em liberação, 2 liberado), data (AAAA-MM-DD), notas, criado
 - `pend/{id}`: texto, area, prazo, feito, criado
 - `nums/{id}`: metrica, data, valor, nota
 - `allowed/{email}`: role (`editor` | `leitor`), addedAt
@@ -18,7 +18,8 @@ Web app (PWA) para gerir o selo: faixas por frente e por etapa (da origem ao lan
 
 ## Publicar
 1. Colar o `firebaseConfig` do projeto em `firebase-config.js`.
-2. Regras: copiar `firestore.rules` no console do Firebase (Firestore Database, aba Regras) e publicar.
+2. Regras: copiar `firestore.rules` no console do Firebase (Firestore Database, aba Regras) e `storage.rules` (Storage, aba Regras) e publicar.
+   Storage: ativar no plano Blaze (já ativo), região southamerica-east1. Os áudios ficam em `faixas/{id}/`.
 3. Hospedagem: GitHub Pages deste repositório (branch main, pasta raiz).
 4. Firebase Authentication, Configurações, Domínios autorizados: adicionar o domínio do GitHub Pages (ex.: `janainepavani.github.io`).
 5. Primeiro acesso da Janaine: criar conta, confirmar o e-mail e, na aba Equipe, escolher o arquivo `dados-iniciais.json` (fica fora do repositório, porque o repositório é público).

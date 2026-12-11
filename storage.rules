@@ -1,0 +1,20 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function isAdmin() {
+      return signedIn() && request.auth.token.email == 'janaine@janainepavani.com' && request.auth.token.email_verified == true;
+    }
+    function allowedPath() { return /databases/(default)/documents/allowed/$(myEmail()); }
+    function isMember() { return signedIn() && firestore.exists(allowedPath()); }
+    function isEditor() { return isAdmin() || (isMember() && firestore.get(allowedPath()).data.role == 'editor'); }
+
+    // Áudios das faixas: a equipe ouve; quem edita envia e apaga (até 500 MB por arquivo)
+    match /faixas/{id}/{file} {
+      allow read: if isAdmin() || isMember();
+      allow create: if isEditor() && request.resource.size < 500 * 1024 * 1024;
+      allow delete: if isEditor();
+    }
+  }
+}

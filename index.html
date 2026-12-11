@@ -136,6 +136,18 @@ body.out .rule,body.out .fr,body.out .tabs,body.out #sum,body.out .quem{display:
 @media(max-width:480px){.two{grid-template-columns:minmax(0,1fr)}}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .acts .del{margin-left:auto;color:#b0263b}
+.tm{display:flex;flex-wrap:wrap;gap:6px}
+.tm button{min-height:36px;padding:4px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:14px}
+.tm button.on{background:var(--mid);border-color:var(--mid);color:#fff}
+.tm input{min-height:36px;width:150px;padding:4px 12px;border-radius:99px;border:1px dashed var(--line);background:none;font-size:14px}
+.letra{min-height:160px!important;line-height:1.5}
+.lnk{color:var(--mid);font-weight:600;padding:6px 0}
+.au{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;background:var(--card)}
+.au .h{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:14px}
+.au audio{width:100%;margin-top:6px}
+.up{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.up select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:6px 10px}
+.tg{font-size:13px;color:var(--mid);font-weight:600}
 </style>
 <div class="sheet" id="sheet"><form class="pane" id="form">
   <h3 id="ftitle">Faixa</h3>
@@ -155,6 +167,10 @@ body.out .rule,body.out .fr,body.out .tabs,body.out #sum,body.out .quem{display:
   </div>
   <div class="f"><label for="fData">Data de lançamento</label><input id="fData" type="date"></div>
   <div class="f"><label for="fNotas">Notas</label><textarea id="fNotas"></textarea></div>
+  <div class="f"><label>Áudios</label><div id="arq"></div></div>
+  <div class="f"><label for="fDrive">Link da pasta no Drive</label><input id="fDrive" type="url" placeholder="https://drive.google.com/…"><a id="fDriveA" class="lnk" target="_blank" rel="noopener" hidden>Abrir no Drive</a></div>
+  <div class="f"><label>Temas</label><div class="tm" id="fTemas"></div></div>
+  <div class="f"><label for="fLetra">Letra</label><textarea id="fLetra" class="letra" placeholder="Cole aqui a letra oficial"></textarea></div>
   <div class="acts">
     <button class="btn pri" type="submit">Salvar</button>
     <button class="btn" type="button" id="fCancel">Cancelar</button>

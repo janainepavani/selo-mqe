@@ -4,12 +4,16 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWith
   sendPasswordResetEmail, sendEmailVerification, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, writeBatch,
   serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getStorage, ref as sref, uploadBytesResumable, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 import { firebaseConfig } from "./firebase-config.js";
 
 const ADMIN_EMAIL = "janaine@janainepavani.com";
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
 const fs = getFirestore(fb);
+const st = getStorage(fb);
+const TEMAS = ["Adoração e louvor","Confiança e entrega","Misericórdia e perdão","Cruz e Paixão","Ressurreição e esperança","Maria","Espírito Santo","Eucaristia","Cura e libertação","Família","Missão e evangelização","Oração","Natal","Quaresma"];
+let fTemas = [];
 // Adaptador com a mesma forma usada pelo app (collection().onSnapshot, doc().set/update/delete)
 const db = {
   collection: c => ({ onSnapshot: (cb, err) => onSnapshot(collection(fs, c), s => cb({ docs: s.docs }), err) }),
@@ -58,19 +62,19 @@ function faixas(){
   let L=vis().slice();
   if(S.etapa>=0)L=L.filter(f=>+f.etapa===S.etapa);
   const q=S.q.toLowerCase();
-  if(q)L=L.filter(f=>[f.titulo,f.projeto,f.artista,f.compositor,f.notas].join(" ").toLowerCase().includes(q));
+  if(q)L=L.filter(f=>[f.titulo,f.projeto,f.artista,f.compositor,f.notas,f.letra,...(f.temas||[])].join(" ").toLowerCase().includes(q));
   const filtro=S.etapa>=0?`<button class="btn" id="clr">Mostrar todas as etapas</button>`:"";
   const ordem=FR().map(f=>f.id).concat([""]);
   const porFr={};L.forEach(f=>{const k=ordem.includes(f.frente)?f.frente:"";(porFr[k]??=[]).push(f)});
   const blocos=ordem.filter(k=>porFr[k]).map(k=>(S.fr?"":`<h2 class="frh">${esc(frNome(k))}<span>${porFr[k].length}</span></h2>`)+projetos(porFr[k])).join("");
-  return `<div class="bar"><input id="q" type="search" placeholder="Buscar faixa, artista, compositor" value="${esc(S.q)}" aria-label="Buscar"><button class="btn pri ed" id="add">Nova faixa</button>${filtro}</div>`+
+  return `<div class="bar"><input id="q" type="search" placeholder="Buscar faixa, artista, tema ou trecho da letra" value="${esc(S.q)}" aria-label="Buscar"><button class="btn pri ed" id="add">Nova faixa</button>${filtro}</div>`+
   (L.length?blocos:`<p class="empty">Nenhuma faixa ${S.q||S.etapa>=0||S.fr?"com esse filtro":"ainda"}.</p>`);
 }
 function projetos(L){
   const g={};L.forEach(f=>{(g[f.projeto||"Sem projeto"]??=[]).push(f)});
   const ks=Object.keys(g).sort((a,b)=>a.localeCompare(b,"pt"));
   return ks.map(k=>`<section class="grp"><h2><span>${esc(k)}</span><span>${g[k].length}</span></h2>`+
-    g[k].sort((a,b)=>(a.titulo||"").localeCompare(b.titulo||"","pt")).map(f=>`<button class="it" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.compositor&&("comp. "+f.compositor),f.tipo].filter(Boolean).join(" · "))}</div>${f.notas?`<div class="m">${esc(f.notas)}</div>`:""}</div><div class="r"><span class="pill">${ETAPAS[+f.etapa]||""}</span><span class="pill d${+f.direitos||0}">${DIR[+f.direitos||0]}</span>${f.data?`<span class="m">${fmt(f.data)}</span>`:""}</div></button>`).join("")+`</section>`).join("");
+    g[k].sort((a,b)=>(a.titulo||"").localeCompare(b.titulo||"","pt")).map(f=>`<button class="it" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.compositor&&("comp. "+f.compositor),f.tipo].filter(Boolean).join(" · "))}</div>${(f.arquivos||[]).length||(f.temas||[]).length?`<div class="tg">${esc([(f.arquivos||[]).length?"Áudio":"",...(f.temas||[])].filter(Boolean).join(" · "))}</div>`:""}${f.notas?`<div class="m">${esc(f.notas)}</div>`:""}</div><div class="r"><span class="pill">${ETAPAS[+f.etapa]||""}</span><span class="pill d${+f.direitos||0}">${DIR[+f.direitos||0]}</span>${f.data?`<span class="m">${fmt(f.data)}</span>`:""}</div></button>`).join("")+`</section>`).join("");
 }
 
 function calendario(){
@@ -159,6 +163,8 @@ function openSheet(f){
   $("fEtapa").value=f?+f.etapa:(S.etapa>=0?S.etapa:0);$("fDireitos").value=f?+f.direitos||0:0;
   $("fCompositor").value=f?.compositor||"";$("fTipo").value=f?.tipo||"A confirmar";
   $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";
+  $("fLetra").value=f?.letra||"";$("fDrive").value=f?.drive||"";fTemas=(f?.temas||[]).slice();
+  setDrive();renderTemas();renderArq(f);
   $("fDel").style.display=f?"":"none";$("fDel").textContent="Excluir";
   $("ftitle").textContent=S.canEdit?$("ftitle").textContent:"Faixa";
   for(const el of $("form").querySelectorAll("input,select,textarea"))el.disabled=!S.canEdit;
@@ -174,7 +180,7 @@ document.addEventListener("focusout",e=>{if(e.target.id==="frIn")setTimeout(()=>
 $("form").onsubmit=async e=>{
   e.preventDefault();if(!db||!S.canEdit)return;
   const id=editId||nid(),old=S.faixas.find(f=>f.id===id);
-  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),criado:old?.criado||Date.now()};
+  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),letra:$("fLetra").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now()};
   close();
   try{await db.doc("faixas/"+id).set(data)}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
 };
@@ -325,3 +331,48 @@ async function entrar(user) {
   route();
 }
 onAuthStateChanged(auth, u => { if (u) entrar(u); else { pararDados(); S.ok = false; S.isAdmin = false; S.canEdit = false; telaEntrar(); } });
+
+
+// ---------- Áudios, Drive e temas da faixa ----------
+const TIPO = { ouvir: "Para ouvir", master: "Master", outro: "Outro" };
+function setDrive() { const v = $("fDrive").value.trim(), a = $("fDriveA"); a.hidden = !/^https:\/\//.test(v); if (!a.hidden) a.href = v; }
+$("fDrive").addEventListener("input", setDrive);
+function renderTemas() {
+  const todos = [...new Set([...TEMAS, ...S.faixas.flatMap(f => f.temas || []), ...fTemas])];
+  $("fTemas").innerHTML = todos.map(t => `<button type="button" data-tema="${esc(t)}" class="${fTemas.includes(t) ? "on" : ""}" ${S.canEdit ? "" : "disabled"} aria-pressed="${fTemas.includes(t)}">${esc(t)}</button>`).join("") +
+    (S.canEdit ? `<input id="novoTema" placeholder="+ outro tema" aria-label="Novo tema">` : "");
+}
+$("fTemas").addEventListener("click", e => { const b = e.target.closest("[data-tema]"); if (!b || !S.canEdit) return; const t = b.dataset.tema; fTemas = fTemas.includes(t) ? fTemas.filter(x => x !== t) : [...fTemas, t]; renderTemas(); });
+$("fTemas").addEventListener("keydown", e => { if (e.target.id === "novoTema" && e.key === "Enter") { e.preventDefault(); const t = e.target.value.trim(); if (t && !fTemas.includes(t)) fTemas.push(t); renderTemas(); $("novoTema")?.focus(); } });
+const tam = b => b > 1e6 ? (b / 1e6).toFixed(1).replace(".", ",") + " MB" : Math.round(b / 1e3) + " KB";
+function renderArq(f) {
+  const L = f?.arquivos || [];
+  const lista = L.map((a, i) => `<div class="au"><div class="h"><span><b>${esc(TIPO[a.tipo] || "Áudio")}</b> · ${esc(a.nome)} · ${tam(a.tam || 0)}</span>${S.canEdit ? `<button type="button" class="x" data-rmarq="${i}" aria-label="Remover ${esc(a.nome)}">✕</button>` : ""}</div><audio controls preload="none" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}"></audio></div>`).join("");
+  const up = !S.canEdit ? "" : f ? `<div class="up"><select id="upTipo" aria-label="Tipo do áudio"><option value="ouvir">Para ouvir (MP3)</option><option value="master">Master (WAV)</option><option value="outro">Outro</option></select><label class="btn">Enviar áudio<input type="file" id="upFile" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff" hidden></label><span id="upMsg" style="color:var(--mut);font-size:14px"></span></div>` : `<p style="color:var(--mut);margin:0;font-size:14px">Salve a faixa primeiro para enviar áudios.</p>`;
+  $("arq").innerHTML = (lista || (S.canEdit ? "" : `<p style="color:var(--mut);margin:0;font-size:14px">Nenhum áudio ainda.</p>`)) + up;
+}
+document.addEventListener("change", async e => {
+  if (e.target.id !== "upFile" || !S.canEdit || !editId) return;
+  const file = e.target.files[0]; if (!file) return;
+  const id = editId, tipo = $("upTipo").value, msg = $("upMsg");
+  const path = "faixas/" + id + "/" + Date.now() + "-" + file.name.replace(/[^\w.\-]+/g, "_");
+  const task = uploadBytesResumable(sref(st, path), file, { contentType: file.type || "audio/wav" });
+  task.on("state_changed", s => { if (msg) msg.textContent = "Enviando… " + Math.round(s.bytesTransferred / s.totalBytes * 100) + "%"; },
+    err => { if (msg) msg.textContent = "Não deu certo: " + err.code; },
+    async () => {
+      const url = await getDownloadURL(task.snapshot.ref);
+      const f = S.faixas.find(x => x.id === id);
+      await updateDoc(doc(fs, "faixas", id), { arquivos: [...(f?.arquivos || []), { nome: file.name, tipo, path, url, tam: file.size }] });
+      toast("Áudio enviado.");
+    });
+});
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-rmarq]"); if (!b || !S.canEdit || !editId) return;
+  if (b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = "Remover?"; return; }
+  const f = S.faixas.find(x => x.id === editId); const L = (f?.arquivos || []).slice(); const [a] = L.splice(+b.dataset.rmarq, 1);
+  await updateDoc(doc(fs, "faixas", editId), { arquivos: L });
+  if (a?.path) deleteObject(sref(st, a.path)).catch(() => {});
+});
+// mantém a lista de áudios em dia com o que chega do banco, sem mexer no que está sendo digitado
+let lastArq = "";
+setInterval(() => { if (!$("sheet").classList.contains("open") || !editId) return; const f = S.faixas.find(x => x.id === editId); const k = JSON.stringify(f?.arquivos || []); if (k !== lastArq) { lastArq = k; renderArq(f); } }, 700);
