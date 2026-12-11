@@ -149,10 +149,13 @@ const recs=k=>S.nums.map(n=>({...n,metrica:n.metrica||"spotify_ouvintes",v:+(n.v
 const nf=v=>Number(v).toLocaleString("pt-BR");
 function numeros(){
   const card=m=>{const L=recs(m.k),u=L[L.length-1],p=L[L.length-2];const d=u&&p?u.v-p.v:null;
-    return `<button class="mc${S.met===m.k?" on":""}" data-met="${m.k}"><span class="mn">${esc(m.n)}</span><b>${u?nf(u.v):"–"}</b><span class="md">${u?fmt(u.data):"sem registro"}${d!==null?` · <i class="${d>=0?"up":"dn"}">${d>=0?"+":""}${nf(d)}</i>`:""}</span></button>`};
+    return `<button class="mc${S.met===m.k?" on":""}" data-met="${m.k}"><span class="mn">${esc(m.n)}</span><b>${u?nf(u.v):"–"}</b><span class="md">${u?(u.criadoEm?"atualizado em "+quando(u.criadoEm):fmt(u.data)):"sem registro"}${d!==null?` · <i class="${d>=0?"up":"dn"}">${d>=0?"+":""}${nf(d)}</i>`:""}</span></button>`};
+  const ultimo=Math.max(0,...S.nums.map(n=>n.criadoEm||0),...S.streams.map(x=>x.importado||0));
+  const dias=ultimo?Math.floor((Date.now()-ultimo)/864e5):null;
+  const aviso=`<div class="note" style="${dias!==null&&dias<7?"border-color:var(--line)":""}"><b>${ultimo?"Números atualizados em "+quando(ultimo):"Os números ainda não foram atualizados"}</b>${dias!==null&&dias>=7?`<p style="margin:4px 0 0">Já faz ${dias} dias. Hora de atualizar: prints do Spotify for Artists, do Instagram e do YouTube${new Date().getDate()<=10?", e o relatório do mês da ONErpm":""}.</p>`:`<p style="margin:4px 0 0;color:var(--mut)">A atualização é feita à mão, toda segunda-feira.</p>`}</div>`;
   const grupos=["Streaming","Instagram","YouTube"].map(g=>`<h2 class="frh">${g}</h2><div class="mg">${METS.filter(m=>m.g===g).map(card).join("")}</div>`).join("");
   const L=recs(S.met);
-  return streamsBox()+grupos+`<section class="det"><h2 class="frh">${esc(mNome(S.met))}<span>${L.length} registros</span></h2>`+
+  return aviso+streamsBox()+grupos+`<section class="det"><h2 class="frh">${esc(mNome(S.met))}<span>${L.length} registros</span></h2>`+
   `<div class="fig"><svg id="chart" role="img" aria-label="Evolução de ${esc(mNome(S.met))}"></svg></div>`+
   printBox()+`<form class="bar ed" id="nform"><select id="nMet" aria-label="Métrica">${METS.map(m=>`<option value="${m.k}"${m.k===S.met?" selected":""}>${esc(m.n)}</option>`).join("")}</select><input id="nData" type="date" required aria-label="Data" style="flex:0 1 170px" value="${hoje()}"><input id="nOuv" type="number" min="0" placeholder="Valor" required aria-label="Valor" style="flex:0 1 140px"><input id="nNota" placeholder="Nota (ex.: depois do lançamento X)" aria-label="Nota"><button class="btn pri">Registrar</button></form>`+
   `${L.slice().reverse().map(n=>`<div class="pd"><div><div class="t">${nf(n.v)}</div><div style="color:var(--mut);font-size:14px">${esc([fmt(n.data),n.nota].filter(Boolean).join(" · "))}</div></div><button class="x ed" data-nrm="${esc(n.id)}" aria-label="Excluir registro">✕</button></div>`).join("")||'<p class="empty">Nenhum registro desta métrica ainda.</p>'}</section>`;
@@ -258,7 +261,7 @@ document.addEventListener("submit",async e=>{
     const d={texto:$("pTexto").value.trim(),area:$("pArea").value,prazo:$("pPrazo").value,feito:false,criado:Date.now()};
     if(d.texto)await db.doc("pend/"+nid()).set(d).catch(()=>{})}
   if(e.target.id==="nform"){e.preventDefault();if(!db||!S.canEdit)return;
-    const d={metrica:$("nMet").value,data:$("nData").value,valor:+$("nOuv").value,nota:$("nNota").value.trim()};S.met=d.metrica;
+    const d={criadoEm:Date.now(),metrica:$("nMet").value,data:$("nData").value,valor:+$("nOuv").value,nota:$("nNota").value.trim()};S.met=d.metrica;
     if(d.data){await db.doc("nums/"+nid()).set(d).catch(()=>{});logAuto("Número registrado: "+mNome(d.metrica)+", "+nf(d.valor)+".")}}
 });
 
@@ -662,7 +665,7 @@ document.addEventListener("click", async e => {
   if (e.target.id === "pLimpar") { S.printRes = null; render(); }
   if (e.target.id === "pSalvar" && S.canEdit && S.printRes) {
     const data = $("pData").value || hoje(), sel = S.printRes.filter(r => r.on && r.v > 0);
-    for (const r of sel) await setDoc(doc(fs, "nums", nid()), { metrica: r.k, data, valor: r.v, nota: "Lido do print" });
+    for (const r of sel) await setDoc(doc(fs, "nums", nid()), { metrica: r.k, data, valor: r.v, nota: "Lido do print", criadoEm: Date.now() });
     if (sel.length) logAuto("Números atualizados pelo print: " + sel.map(r => mNome(r.k) + " " + nf(r.v)).join("; ") + ".");
     S.printRes = null; if (sel[0]) S.met = sel[0].k; toast(sel.length + (sel.length === 1 ? " número registrado." : " números registrados.")); render();
   }
@@ -774,7 +777,7 @@ document.addEventListener("change", async e => {
     const meses = Object.values(porMes); if (!meses.length) throw new Error("o relatório não tem linhas com quantidade.");
     for (const M of meses) {
       await setDoc(doc(fs, "streams", M.mes), { ...M, importado: Date.now(), arquivo: f.name });
-      if (/^\d{4}-\d{2}$/.test(M.mes)) { const [y, mm] = M.mes.split("-").map(Number); const fim = isoD(new Date(y, mm, 0)); await setDoc(doc(fs, "nums", "onerpm-" + M.mes), { metrica: "streams_mes", data: fim, valor: Math.round(M.total), nota: "Relatório ONErpm" }); }
+      if (/^\d{4}-\d{2}$/.test(M.mes)) { const [y, mm] = M.mes.split("-").map(Number); const fim = isoD(new Date(y, mm, 0)); await setDoc(doc(fs, "nums", "onerpm-" + M.mes), { metrica: "streams_mes", data: fim, valor: Math.round(M.total), nota: "Relatório ONErpm", criadoEm: Date.now() }); }
     }
     const novas = await catalogoDoRelatorio(meses, f.name);
     S.mesSt = meses.map(m => m.mes).sort().pop();
@@ -1036,4 +1039,6 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "11/12 13h20";
+const VERSAO = "11/12 13h30";
+
+function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
