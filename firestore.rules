@@ -30,7 +30,10 @@ service cloud.firestore {
         && request.resource.data.email == myEmail()
         && (request.resource.data.status == 'pending'
             || (request.resource.data.status == 'active' && isMember()));
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen']));
+      allow delete: if isAdmin();
     }
 
     // Dados do selo: a equipe lê; só quem edita (e a Janaine) escreve

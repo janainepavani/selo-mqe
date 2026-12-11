@@ -178,6 +178,7 @@ function render(){
   for(const a of document.querySelectorAll("#tabs a"))a.classList.toggle("on",a.dataset.v===S.view);
   document.body.classList.toggle("ro",!S.canEdit);
   $("tabEq").hidden=!S.isAdmin;
+  badgeEq();
   if(!S.ok)return;
   const ae=document.activeElement,keepQ=ae&&ae.id==="q",pos=keepQ?ae.selectionStart:0;
   $("main").innerHTML=({faixas,calendario,pendencias,numeros,equipe,diario,catalogo,relatorio})[S.view]();
@@ -262,26 +263,41 @@ document.addEventListener("submit",async e=>{
 // ---------- Equipe (só a Janaine) ----------
 const ROLE = { editor: "Editora", leitor: "Equipe, só leitura", parceiro: "ONErpm: catálogo e números" };
 function equipe() {
-  const ok = new Set(S.allowed.map(a => a.id));
-  const ped = S.users.filter(u => u.status === "pending" && !ok.has((u.email || "").toLowerCase()));
+  const ok = new Map(S.allowed.map(a => [a.id, a]));
+  const porEmail = new Map(S.users.map(u => [(u.email || "").toLowerCase(), u]));
+  const ped = S.users.filter(u => u.status === "pending" && !ok.has((u.email || "").toLowerCase())).sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt));
+  const fora = S.users.filter(u => u.status === "blocked" && !ok.has((u.email || "").toLowerCase()));
   const imp = S.faixas.length === 0 ? `<div class="note"><b>Banco vazio.</b> Importe as faixas, frentes, pendências e números do app de teste. O arquivo fica com você, não no GitHub.<div class="acts"><label class="btn pri" style="display:inline-flex;align-items:center">Escolher o arquivo dados-iniciais.json<input type="file" id="impFile" accept="application/json,.json" hidden></label></div></div>` : "";
-  return imp + temasEquipe() +
+  const quem = u => `${u?.nome ? `<div class="t">${esc(u.nome)}</div><div class="m" style="color:var(--mut);font-size:14px">` : `<div class="t">`}`;
+  const sel = (em, r) => `<select data-a="papel" data-em="${esc(em)}" aria-label="Acesso de ${esc(em)}" class="sel">${Object.keys(ROLE).map(k => `<option value="${k}"${r === k ? " selected" : ""}>${ROLE[k]}</option>`).join("")}</select>`;
+  const lib = (u) => Object.keys(ROLE).map((r, i) => `<button class="btn${i ? "" : " pri"}" data-a="liberar" data-r="${r}" data-em="${esc(u.email)}" data-uid="${esc(u.id)}">${r === "editor" ? "Liberar para editar" : r === "leitor" ? "Equipe, só leitura" : "ONErpm"}</button>`).join("");
+  const ativos = [...ok.values()].sort((a, b) => a.id.localeCompare(b.id));
+  return imp +
   `<h2 class="frh">Pedidos de acesso<span>${ped.length}</span></h2>` +
-  (ped.map(u => `<div class="pd"><div><div class="t">${esc(u.email)}</div><div class="acts"><button class="btn pri" data-a="liberar" data-r="editor" data-em="${esc(u.email)}" data-uid="${esc(u.id)}">Liberar para editar</button><button class="btn" data-a="liberar" data-r="leitor" data-em="${esc(u.email)}" data-uid="${esc(u.id)}">Só leitura</button><button class="btn" data-a="liberar" data-r="parceiro" data-em="${esc(u.email)}" data-uid="${esc(u.id)}">ONErpm</button><button class="btn" data-a="recusar" data-uid="${esc(u.id)}">Recusar</button></div></div></div>`).join("") || `<p class="empty">Nenhum pedido esperando. Quem criar conta no app aparece aqui.</p>`) +
-  `<h2 class="frh">Equipe<span>${S.allowed.length}</span></h2>` +
-  S.allowed.slice().sort((a, b) => a.id.localeCompare(b.id)).map(a => `<div class="pd"><div><div class="t">${esc(a.id)}</div></div>${a.id === ADMIN_EMAIL ? `<span class="pill">Administradora</span>` : `<select data-a="papel" data-em="${esc(a.id)}" aria-label="Acesso de ${esc(a.id)}" class="sel">${Object.keys(ROLE).map(r => `<option value="${r}"${a.role === r ? " selected" : ""}>${ROLE[r]}</option>`).join("")}</select><button class="x" data-a="remover" data-em="${esc(a.id)}" aria-label="Remover ${esc(a.id)}">✕</button>`}</div>`).join("") +
+  (ped.map(u => `<div class="pd"><div style="flex:1">${quem(u)}${esc(u.email)}${u.org ? " · " + esc(u.org) : ""}</div><div style="color:var(--mut);font-size:13px">pediu em ${tsMs(u.createdAt) ? fmt(isoD(new Date(tsMs(u.createdAt)))) : "agora"}</div><div class="acts">${lib(u)}<button class="btn" data-a="recusar" data-uid="${esc(u.id)}">Recusar</button></div></div></div>`).join("") || `<p class="empty">Nenhum pedido esperando. Quem criar conta no app aparece aqui.</p>`) +
+  `<h2 class="frh">Quem tem acesso<span>${ativos.length}</span></h2>` +
+  ativos.map(a => { const u = porEmail.get(a.id);
+    return `<div class="pd"><div style="flex:1">${quem(u)}${esc(a.id)}${u?.org ? " · " + esc(u.org) : ""}</div><div style="color:var(--mut);font-size:13px">${u ? (tsMs(u.lastSeen) ? "último acesso em " + fmt(isoD(new Date(tsMs(u.lastSeen)))) : "ainda não entrou depois de liberado") : "ainda não criou a conta"}</div></div>${a.id === ADMIN_EMAIL ? `<span class="pill">Administradora</span>` : `<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${sel(a.id, a.role)}<button class="btn" style="color:#b0263b;min-height:36px" data-a="retirar" data-em="${esc(a.id)}" data-uid="${esc(u?.id || "")}">Retirar acesso</button></div>`}</div>`; }).join("") +
+  (fora.length ? `<details class="grp"><summary style="cursor:pointer;color:var(--mut);font-weight:600;padding:14px 0">Acessos retirados ou recusados (${fora.length})</summary>${fora.map(u => `<div class="pd"><div style="flex:1">${quem(u)}${esc(u.email)}${u.org ? " · " + esc(u.org) : ""}</div><div class="acts">${lib(u)}</div></div></div>`).join("")}</details>` : "") +
   `<p style="color:var(--mut);margin:10px 0">Editora: vê e muda tudo. Equipe, só leitura: vê tudo, sem mudar. ONErpm: vê só o catálogo, os próximos lançamentos marcados e os números, e ouve só os áudios "Para ouvir", nunca a master.</p><div class="acts"><button class="btn" data-sync>Atualizar o catálogo da ONErpm</button></div>` +
-  `<h2 class="frh">Adicionar pessoas</h2><p style="color:var(--mut);margin:8px 0">Cole um ou mais e-mails. Quando a pessoa criar a conta com esse e-mail, entra direto.</p>
-  <form class="bar" id="eqform"><textarea id="eqEm" rows="2" placeholder="email@exemplo.com, outro@exemplo.com" aria-label="E-mails" style="flex:1 1 100%;min-height:60px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px"></textarea><select id="eqR" aria-label="Acesso"><option value="editor">Editora</option><option value="leitor" selected>Equipe, só leitura</option><option value="parceiro">ONErpm: catálogo e números</option></select><button class="btn pri">Adicionar</button></form>`;
+  `<h2 class="frh">Liberar antes do cadastro</h2><p style="color:var(--mut);margin:8px 0">Cole um ou mais e-mails. Quando a pessoa criar a conta com esse e-mail, entra direto.</p>
+  <form class="bar" id="eqform"><textarea id="eqEm" rows="2" placeholder="email@exemplo.com, outro@exemplo.com" aria-label="E-mails" style="flex:1 1 100%;min-height:60px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px"></textarea><select id="eqR" aria-label="Acesso"><option value="editor">Editora</option><option value="leitor" selected>Equipe, só leitura</option><option value="parceiro">ONErpm: catálogo e números</option></select><button class="btn pri">Adicionar</button></form>` +
+  temasEquipe();
+}
+const tsMs = t => !t ? 0 : typeof t === "number" ? t : t.toMillis ? t.toMillis() : t.seconds ? t.seconds * 1000 : 0;
+const URL_APP = "https://selomqe.janainepavani.com";
+async function avisar(em, r) {
+  const txt = `Olá! Seu acesso ao app do selo Músicas que Evangelizam foi liberado (${ROLE[r]}). Entre em ${URL_APP} com o e-mail ${em} e a senha que você criou.`;
+  try { await navigator.clipboard.writeText(txt); return true; } catch (x) { return false; }
 }
 
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-a]"); if (!b || !S.isAdmin || b.tagName === "SELECT") return;
   const a = b.dataset.a;
   try {
-    if (a === "liberar") { await setDoc(doc(fs, "allowed", b.dataset.em.toLowerCase()), { role: b.dataset.r, addedAt: serverTimestamp() }); await updateDoc(doc(fs, "users", b.dataset.uid), { status: "active" }); }
-    if (a === "recusar") await updateDoc(doc(fs, "users", b.dataset.uid), { status: "blocked" });
-    if (a === "remover") { if (b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = "Remover?"; return; } await deleteDoc(doc(fs, "allowed", b.dataset.em)); }
+    if (a === "liberar") { const em = b.dataset.em.toLowerCase(), r = b.dataset.r; await setDoc(doc(fs, "allowed", em), { role: r, addedAt: serverTimestamp() }); await updateDoc(doc(fs, "users", b.dataset.uid), { status: "active" }); const c = await avisar(em, r); toast("Acesso liberado para " + em + (c ? ". A mensagem de aviso foi copiada: cole no WhatsApp ou no e-mail." : ".")); logAuto("Acesso liberado: " + em + " (" + ROLE[r] + ")."); }
+    if (a === "recusar") { if (b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = "Recusar mesmo?"; return; } await updateDoc(doc(fs, "users", b.dataset.uid), { status: "blocked" }); }
+    if (a === "retirar") { if (b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = "Retirar mesmo?"; return; } await deleteDoc(doc(fs, "allowed", b.dataset.em)); if (b.dataset.uid) await updateDoc(doc(fs, "users", b.dataset.uid), { status: "blocked" }).catch(() => {}); toast("Acesso retirado de " + b.dataset.em + "."); logAuto("Acesso retirado: " + b.dataset.em + "."); }
   } catch (err) { toast("Não deu certo: " + (err.code || err.message)); }
 });
 document.addEventListener("change", async e => {
@@ -318,12 +334,20 @@ const ERR = { "auth/invalid-credential": "E-mail ou senha não conferem.", "auth
   "auth/too-many-requests": "Muitas tentativas. Espere um pouco e tente de novo.", "auth/unauthorized-domain": "Este endereço não está autorizado no Firebase. Avise a Janaine.",
   "auth/operation-not-allowed": "O login por e-mail está desligado no Firebase. Avise a Janaine." };
 function tela(html) { document.body.classList.add("out"); $("main").innerHTML = `<div class="gate">${html}</div>`; }
-function telaEntrar(msg) {
-  tela(`<h2>Entrar no app do selo</h2><p>Use o seu e-mail. No primeiro acesso, toque em Criar conta.</p>
+let cadastro = null;
+function telaEntrar(msg, novo) {
+  if (novo) return tela(`<h2>Pedir acesso</h2><p>Crie sua conta. A Janaine recebe o pedido e libera o seu acesso.</p>
+  <form id="login"><div class="f"><label for="lNome">Seu nome</label><input id="lNome" autocomplete="name" required></div>
+  <div class="f"><label for="lOrg">Onde você trabalha</label><select id="lOrg"><option>TV Evangelizar</option><option>Selo Músicas que Evangelizam</option><option>ONErpm</option><option>Outro</option></select></div>
+  <div class="f"><label for="lEm">E-mail</label><input id="lEm" type="email" autocomplete="email" required></div>
+  <div class="f"><label for="lPw">Crie uma senha (6 caracteres ou mais)</label><input id="lPw" type="password" autocomplete="new-password" minlength="6" required></div>
+  <p class="err" id="lErr">${esc(msg || "")}</p>
+  <div class="acts"><button class="btn pri" data-l="up">Criar conta e pedir acesso</button><button class="btn" type="button" data-l="voltar">Já tenho conta</button></div></form>`);
+  tela(`<h2>Entrar no app do selo</h2><p>Use o seu e-mail e senha. No primeiro acesso, toque em Pedir acesso.</p>
   <form id="login"><div class="f"><label for="lEm">E-mail</label><input id="lEm" type="email" autocomplete="email" required></div>
   <div class="f"><label for="lPw">Senha</label><input id="lPw" type="password" autocomplete="current-password" minlength="6" required></div>
   <p class="err" id="lErr">${esc(msg || "")}</p>
-  <div class="acts"><button class="btn pri" data-l="in">Entrar</button><button class="btn" data-l="up">Criar conta</button><button class="btn" type="button" data-l="reset">Esqueci a senha</button></div></form>`);
+  <div class="acts"><button class="btn pri" data-l="in">Entrar</button><button class="btn" type="button" data-l="novo">Pedir acesso</button><button class="btn" type="button" data-l="reset">Esqueci a senha</button></div></form>`);
 }
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-l]"); if (!b) return;
@@ -332,9 +356,12 @@ document.addEventListener("click", async e => {
   if (b.dataset.l === "reset") { e.preventDefault(); if (!em) return err("Digite seu e-mail primeiro."); try { await sendPasswordResetEmail(auth, em); err("Enviamos um e-mail para criar uma nova senha."); } catch (x) { err(ERR[x.code] || x.code); } return; }
   if (b.dataset.l === "in" || b.dataset.l === "up") {
     e.preventDefault(); if (!em || pw.length < 6) return err("Preencha o e-mail e uma senha de pelo menos 6 caracteres.");
+    if (b.dataset.l === "up") { const nome = ($("lNome")?.value || "").trim(); if (!nome) return err("Escreva o seu nome."); cadastro = { nome, org: $("lOrg")?.value || "" }; }
     try { b.dataset.l === "up" ? await createUserWithEmailAndPassword(auth, em, pw) : await signInWithEmailAndPassword(auth, em, pw); } catch (x) { err(ERR[x.code] || x.code); }
   }
   if (b.dataset.l === "out") await signOut(auth);
+  if (b.dataset.l === "novo") { e.preventDefault(); telaEntrar("", true); }
+  if (b.dataset.l === "voltar") { e.preventDefault(); telaEntrar(); }
   if (b.dataset.l === "verify") { await sendEmailVerification(auth.currentUser); toast("E-mail de confirmação enviado."); }
   if (b.dataset.l === "verified") { await auth.currentUser.reload(); await auth.currentUser.getIdToken(true); entrar(auth.currentUser); }
 });
@@ -351,7 +378,9 @@ async function entrar(user) {
     if (S.isAdmin) await setDoc(doc(fs, "allowed", em), { role: "editor" }, { merge: true });
     const a = await getDoc(doc(fs, "allowed", em)); role = a.exists() ? a.data().role : null;
     const u = await getDoc(doc(fs, "users", user.uid));
-    if (!u.exists()) await setDoc(doc(fs, "users", user.uid), { email: em, status: role ? "active" : "pending", createdAt: serverTimestamp() });
+    if (!u.exists()) await setDoc(doc(fs, "users", user.uid), { email: em, status: role ? "active" : "pending", createdAt: serverTimestamp(), lastSeen: serverTimestamp(), ...(cadastro || {}) });
+    else { await updateDoc(doc(fs, "users", user.uid), { lastSeen: serverTimestamp() }).catch(() => {}); if (!role && u.data().status === "blocked") return tela(`<h2>Sem acesso</h2><p>O acesso desta conta (${esc(em)}) não está liberado. Se precisar, fale com a Janaine.</p><div class="acts"><button class="btn" data-l="out">Sair</button></div>`); }
+    cadastro = null;
   } catch (x) { return tela(`<h2>Não consegui abrir</h2><p>${esc(x.code || x.message)}</p><div class="acts"><button class="btn" data-l="out">Sair</button></div>`); }
   if (!role) return tela(`<h2>Pedido enviado</h2><p>Sua conta (${esc(em)}) está esperando a liberação da Janaine. Assim que ela liberar, é só abrir o app de novo.</p><div class="acts"><button class="btn pri" onclick="location.reload()">Já fui liberada</button><button class="btn" data-l="out">Sair</button></div>`);
   S.canEdit = S.isAdmin || role === "editor"; S.parceiro = !S.isAdmin && role === "parceiro"; document.body.classList.toggle("parc", S.parceiro);
@@ -365,7 +394,7 @@ async function entrar(user) {
   if (!S.parceiro) subs.push(onSnapshot(collection(fs, "diario"), s => { S.diario = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "diario" && S.ok && !diarioDigitando()) render(); }, () => {}));
   subs.push(onSnapshot(collection(fs, "temas"), s => { S.temas = s.docs.map(d => ({ id: d.id, ...d.data() })); if (!S.temasEd && S.ok) render(); }, () => {}));
   if (S.isAdmin) {
-    subs.push(onSnapshot(collection(fs, "users"), s => { S.users = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "equipe") render(); }));
+    subs.push(onSnapshot(collection(fs, "users"), s => { S.users = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "equipe" && !S.temasEd) render(); else badgeEq(); }));
     subs.push(onSnapshot(collection(fs, "allowed"), s => { S.allowed = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "equipe") render(); }));
   }
   route();
@@ -808,3 +837,5 @@ document.addEventListener("click", e => { if (e.target.closest("[data-fechaver]"
 document.addEventListener("click", async e => {
   if (e.target.closest("[data-sync]") && S.isAdmin) { const b = e.target.closest("[data-sync]"); b.disabled = true; b.textContent = "Atualizando…"; await syncVitrine(); b.disabled = false; b.textContent = "Atualizar o catálogo da ONErpm"; toast("Catálogo da ONErpm atualizado."); }
 });
+
+function badgeEq() { const okE = new Set(S.allowed.map(a => a.id)); const np = S.users.filter(u => u.status === "pending" && !okE.has((u.email || "").toLowerCase())).length; $("tabEq").textContent = np ? "Equipe (" + np + ")" : "Equipe"; }
