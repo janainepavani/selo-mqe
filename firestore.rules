@@ -31,8 +31,8 @@ service cloud.firestore {
 
     // Dados do selo: a equipe lê; só quem edita (e a Janaine) escreve
     match /{col}/{id} {
-      allow read: if col in ['frentes', 'faixas', 'pend', 'nums'] && (isMember() || isAdmin());
-      allow write: if col in ['frentes', 'faixas', 'pend', 'nums'] && isEditor();
+      allow read: if col in ['frentes', 'faixas', 'pend', 'nums', 'temas'] && (isMember() || isAdmin());
+      allow write: if col in ['frentes', 'faixas', 'pend', 'nums', 'temas'] && isEditor();
     }
   }
 }

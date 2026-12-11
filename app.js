@@ -12,7 +12,41 @@ const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
 const fs = getFirestore(fb);
 const st = getStorage(fb);
-const TEMAS = ["Adoração e louvor","Confiança e entrega","Misericórdia e perdão","Cruz e Paixão","Ressurreição e esperança","Maria","Espírito Santo","Eucaristia","Cura e libertação","Família","Missão e evangelização","Oração","Natal","Quaresma"];
+// Temas padrão e palavras-chave (sem acento; * no fim = qualquer final da palavra). Editáveis na aba Equipe.
+const TEMAS_PADRAO = [
+  { nome: "Adoração e louvor", palavras: "ador*, louv*, aleluia, hosana, exalt*, bendit*, bendig*, digno, santo santo" },
+  { nome: "Confiança e entrega", palavras: "confi*, entreg*, abandon*, descans*, nao temas, nao temerei, refugio, rocha, fortaleza, em tuas maos" },
+  { nome: "Misericórdia e perdão", palavras: "misericord*, perdo*, perdao, pecad*, culpa, compaixao, clemen*" },
+  { nome: "Cruz e Paixão", palavras: "cruz, calvario, chaga*, cravo*, espinho*, sangue, madeiro, paixao, crucific*, lado aberto, ferid*, golgota" },
+  { nome: "Santas Chagas", palavras: "chaga*, lado aberto, transpassad*, traspassad*, feridas" },
+  { nome: "Ressurreição e esperança", palavras: "ressusc*, ressurrei*, ele vive, sepulcro, tumulo vazio, esperanc*, vitoria, venceu a morte" },
+  { nome: "Maria", palavras: "maria, mae de deus, nossa senhora, virgem, ave, rosario, terco, imaculad*, rainha, mae do ceu" },
+  { nome: "Espírito Santo", palavras: "espirito santo, espirito de deus, pentecost*, sopro, consolador, paraclito, uncao, fogo santo" },
+  { nome: "Eucaristia", palavras: "eucarist*, hostia, altar, comunhao, pao da vida, pao do ceu, sacrario, ostensorio, corpo e sangue" },
+  { nome: "Cura e libertação", palavras: "cura, curar, curou, cura-me, libert*, cadeias, correntes, milagre*, restaur*" },
+  { nome: "Família", palavras: "familia*, lar, meus filhos, nossos filhos, esposo, esposa, pai e mae" },
+  { nome: "Missão e evangelização", palavras: "missao, mission*, anunci*, evangeliz*, ide, profet*, testemunh*, envia-me, eis-me aqui" },
+  { nome: "Oração", palavras: "oracao, orar, oro, rezar, rezo, prece, clamo, clamor, de joelhos" },
+  { nome: "Natal", palavras: "natal, menino deus, presepio, belem, manjedoura, pastores, noite feliz, emanuel" },
+  { nome: "Quaresma", palavras: "quaresma, deserto, jejum, cinzas, conversao, penitencia, volta para mim, rasgai" }
+];
+const temasAtivos = () => S.temas.length ? S.temas.slice().sort((a, b) => (a.ordem ?? 99) - (b.ordem ?? 99)) : TEMAS_PADRAO;
+const norm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const reEsc = t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// Um tema entra quando as palavras dele aparecem pelo menos 2 vezes na letra (refrões repetem, citações soltas não contam)
+function temasDaLetra(letra) {
+  const L = " " + norm(letra).replace(/[^a-z0-9\- ]+/g, " ") + " ";
+  return temasAtivos().filter(t => {
+    let n = 0;
+    for (let k of String(t.palavras || "").split(",").map(x => norm(x).trim()).filter(Boolean)) {
+      const pre = k.endsWith("*"); if (pre) k = k.slice(0, -1).trim();
+      const m = L.match(new RegExp("[^a-z0-9]" + reEsc(k).replace(/ +/g, " +") + (pre ? "" : "(?=[^a-z0-9])"), "g"));
+      n += m ? m.length : 0;
+    }
+    return n >= 2;
+  }).map(t => t.nome);
+}
+let fTemasOff = [];
 let fTemas = [];
 // Adaptador com a mesma forma usada pelo app (collection().onSnapshot, doc().set/update/delete)
 const db = {
@@ -23,7 +57,7 @@ const db = {
 const ETAPAS=["Origem","Curadoria","Pós-produção","Aprovação","Preparação","Lançado"];
 const DIR=["Pendente","Em liberação","Liberado"];
 const MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
-const S={canEdit:false,isAdmin:false,users:[],allowed:[],met:"spotify_ouvintes",faixas:[],pend:[],nums:[],frentes:[],fr:"",frEdit:null,etapa:-1,q:"",view:"faixas",ok:false};
+const S={temas:[],tema:"",temasEd:null,canEdit:false,isAdmin:false,users:[],allowed:[],met:"spotify_ouvintes",faixas:[],pend:[],nums:[],frentes:[],fr:"",frEdit:null,etapa:-1,q:"",view:"faixas",ok:false};
 try{S.fr=localStorage.getItem("selo-frente")||""}catch(e){}
 const FR=()=>S.frentes.slice().sort((a,b)=>(a.ordem??99)-(b.ordem??99)||(a.nome||"").localeCompare(b.nome||"","pt"));
 const frNome=id=>(S.frentes.find(f=>f.id===id)||{}).nome||"Sem frente";
@@ -60,6 +94,7 @@ function rule(){
 
 function faixas(){
   let L=vis().slice();
+  if(S.tema)L=L.filter(f=>(f.temas||[]).includes(S.tema));
   if(S.etapa>=0)L=L.filter(f=>+f.etapa===S.etapa);
   const q=S.q.toLowerCase();
   if(q)L=L.filter(f=>[f.titulo,f.projeto,f.artista,f.compositor,f.notas,f.letra,...(f.temas||[])].join(" ").toLowerCase().includes(q));
@@ -67,7 +102,7 @@ function faixas(){
   const ordem=FR().map(f=>f.id).concat([""]);
   const porFr={};L.forEach(f=>{const k=ordem.includes(f.frente)?f.frente:"";(porFr[k]??=[]).push(f)});
   const blocos=ordem.filter(k=>porFr[k]).map(k=>(S.fr?"":`<h2 class="frh">${esc(frNome(k))}<span>${porFr[k].length}</span></h2>`)+projetos(porFr[k])).join("");
-  return `<div class="bar"><input id="q" type="search" placeholder="Buscar faixa, artista, tema ou trecho da letra" value="${esc(S.q)}" aria-label="Buscar"><button class="btn pri ed" id="add">Nova faixa</button>${filtro}</div>`+
+  return `<div class="bar"><input id="q" type="search" placeholder="Buscar faixa, artista, tema ou trecho da letra" value="${esc(S.q)}" aria-label="Buscar"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${[...new Set([...temasAtivos().map(t=>t.nome),...S.faixas.flatMap(f=>f.temas||[])])].map(t=>`<option${S.tema===t?" selected":""}>${esc(t)}</option>`).join("")}</select><button class="btn pri ed" id="add">Nova faixa</button>${filtro}</div>`+
   (L.length?blocos:`<p class="empty">Nenhuma faixa ${S.q||S.etapa>=0||S.fr?"com esse filtro":"ainda"}.</p>`);
 }
 function projetos(L){
@@ -163,7 +198,7 @@ function openSheet(f){
   $("fEtapa").value=f?+f.etapa:(S.etapa>=0?S.etapa:0);$("fDireitos").value=f?+f.direitos||0:0;
   $("fCompositor").value=f?.compositor||"";$("fTipo").value=f?.tipo||"A confirmar";
   $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";
-  $("fLetra").value=f?.letra||"";$("fDrive").value=f?.drive||"";fTemas=(f?.temas||[]).slice();
+  $("fLetra").value=f?.letra||"";$("fDrive").value=f?.drive||"";fTemas=(f?.temas||[]).slice();fTemasOff=[];if($("tmMsg"))$("tmMsg").textContent="";
   setDrive();renderTemas();renderArq(f);renderTr();
   $("fDel").style.display=f?"":"none";$("fDel").textContent="Excluir";
   $("ftitle").textContent=S.canEdit?$("ftitle").textContent:"Faixa";
@@ -213,6 +248,7 @@ document.addEventListener("change",async e=>{
   if(id&&db&&S.canEdit){await db.doc("pend/"+id).update({feito:e.target.checked}).catch(()=>{})}
 });
 document.addEventListener("input",e=>{if(e.target.id==="q"){S.q=e.target.value;render()}});
+document.addEventListener("change",e=>{if(e.target.id==="temaF"){S.tema=e.target.value;render()}});
 document.addEventListener("submit",async e=>{
   if(e.target.id==="pform"){e.preventDefault();if(!db||!S.canEdit)return;
     const d={texto:$("pTexto").value.trim(),area:$("pArea").value,prazo:$("pPrazo").value,feito:false,criado:Date.now()};
@@ -229,7 +265,7 @@ function equipe() {
   const ok = new Set(S.allowed.map(a => a.id));
   const ped = S.users.filter(u => u.status === "pending" && !ok.has((u.email || "").toLowerCase()));
   const imp = S.faixas.length === 0 ? `<div class="note"><b>Banco vazio.</b> Importe as faixas, frentes, pendências e números do app de teste. O arquivo fica com você, não no GitHub.<div class="acts"><label class="btn pri" style="display:inline-flex;align-items:center">Escolher o arquivo dados-iniciais.json<input type="file" id="impFile" accept="application/json,.json" hidden></label></div></div>` : "";
-  return imp +
+  return imp + temasEquipe() +
   `<h2 class="frh">Pedidos de acesso<span>${ped.length}</span></h2>` +
   (ped.map(u => `<div class="pd"><div><div class="t">${esc(u.email)}</div><div class="acts"><button class="btn pri" data-a="liberar" data-r="editor" data-em="${esc(u.email)}" data-uid="${esc(u.id)}">Liberar para editar</button><button class="btn" data-a="liberar" data-r="leitor" data-em="${esc(u.email)}" data-uid="${esc(u.id)}">Só leitura</button><button class="btn" data-a="recusar" data-uid="${esc(u.id)}">Recusar</button></div></div></div>`).join("") || `<p class="empty">Nenhum pedido esperando. Quem criar conta no app aparece aqui.</p>`) +
   `<h2 class="frh">Equipe<span>${S.allowed.length}</span></h2>` +
@@ -324,6 +360,7 @@ async function entrar(user) {
   let got = 0; const ready = () => { if (++got >= 4) S.ok = true; render(); };
   const sub = (col, key) => { let first = true; subs.push(onSnapshot(collection(fs, col), s => { S[key] = s.docs.map(d => ({ id: d.id, ...d.data() })); if (first) { first = false; ready(); } else render(); }, () => { if (first) { first = false; ready(); } })); };
   sub("faixas", "faixas"); sub("pend", "pend"); sub("nums", "nums"); sub("frentes", "frentes");
+  subs.push(onSnapshot(collection(fs, "temas"), s => { S.temas = s.docs.map(d => ({ id: d.id, ...d.data() })); if (!S.temasEd && S.ok) render(); }, () => {}));
   if (S.isAdmin) {
     subs.push(onSnapshot(collection(fs, "users"), s => { S.users = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "equipe") render(); }));
     subs.push(onSnapshot(collection(fs, "allowed"), s => { S.allowed = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "equipe") render(); }));
@@ -338,11 +375,17 @@ const TIPO = { ouvir: "Para ouvir", master: "Master", outro: "Outro" };
 function setDrive() { const v = $("fDrive").value.trim(), a = $("fDriveA"); a.hidden = !/^https:\/\//.test(v); if (!a.hidden) a.href = v; }
 $("fDrive").addEventListener("input", setDrive);
 function renderTemas() {
-  const todos = [...new Set([...TEMAS, ...S.faixas.flatMap(f => f.temas || []), ...fTemas])];
+  const todos = [...new Set([...temasAtivos().map(t => t.nome), ...S.faixas.flatMap(f => f.temas || []), ...fTemas])];
   $("fTemas").innerHTML = todos.map(t => `<button type="button" data-tema="${esc(t)}" class="${fTemas.includes(t) ? "on" : ""}" ${S.canEdit ? "" : "disabled"} aria-pressed="${fTemas.includes(t)}">${esc(t)}</button>`).join("") +
     (S.canEdit ? `<input id="novoTema" placeholder="+ outro tema" aria-label="Novo tema">` : "");
 }
-$("fTemas").addEventListener("click", e => { const b = e.target.closest("[data-tema]"); if (!b || !S.canEdit) return; const t = b.dataset.tema; fTemas = fTemas.includes(t) ? fTemas.filter(x => x !== t) : [...fTemas, t]; renderTemas(); });
+$("fTemas").addEventListener("click", e => { const b = e.target.closest("[data-tema]"); if (!b || !S.canEdit) return; const t = b.dataset.tema; if (fTemas.includes(t)) { fTemas = fTemas.filter(x => x !== t); fTemasOff.push(t); } else { fTemas.push(t); fTemasOff = fTemasOff.filter(x => x !== t); } renderTemas(); });
+function autoTemas() {
+  if (!S.canEdit) return; const novos = temasDaLetra($("fLetra").value).filter(t => !fTemas.includes(t) && !fTemasOff.includes(t));
+  if (novos.length) { fTemas.push(...novos); renderTemas(); }
+  const m = $("tmMsg"); if (m) m.textContent = novos.length ? "Marcados pela letra: " + novos.join(", ") + ". Toque para desmarcar." : "";
+}
+$("fLetra").addEventListener("change", autoTemas);
 $("fTemas").addEventListener("keydown", e => { if (e.target.id === "novoTema" && e.key === "Enter") { e.preventDefault(); const t = e.target.value.trim(); if (t && !fTemas.includes(t)) fTemas.push(t); renderTemas(); $("novoTema")?.focus(); } });
 const tam = b => b > 1e6 ? (b / 1e6).toFixed(1).replace(".", ",") + " MB" : Math.round(b / 1e3) + " KB";
 function renderArq(f) {
@@ -409,7 +452,7 @@ async function transcrever(buf) {
     trMsg("Transcrevendo… pode levar alguns minutos. Deixe esta tela aberta.");
     const out = await asr(audio, { language: "portuguese", task: "transcribe", chunk_length_s: 30, stride_length_s: 5, return_timestamps: true });
     const txt = (out.chunks || []).map(c => c.text.trim()).filter(Boolean).join("\n") || (out.text || "").trim();
-    const L = $("fLetra"); L.value = L.value.trim() ? L.value.trim() + "\n\n" + txt : txt;
+    const L = $("fLetra"); L.value = L.value.trim() ? L.value.trim() + "\n\n" + txt : txt; autoTemas();
     trMsg("Pronto. Revise a letra, corrija o que a máquina errou e toque em Salvar.");
   } catch (e) { trMsg("Não consegui transcrever: " + (e.message || e)); }
   trBusy = false;
@@ -422,4 +465,38 @@ document.addEventListener("click", async e => {
   const a = (S.faixas.find(x => x.id === editId)?.arquivos || [])[+b.dataset.tr]; if (!a) return;
   try { trMsg("Buscando o áudio…"); const r = await fetch(a.url); if (!r.ok) throw 0; transcrever(await r.arrayBuffer()); }
   catch (x) { trMsg("Não consegui abrir o áudio do app. Use Transcrever de um arquivo, escolhendo o mesmo áudio do seu computador."); }
+});
+
+
+// ---------- Temas: palavras-chave (aba Equipe) ----------
+function temasEquipe() {
+  const T = S.temasEd || temasAtivos().map(t => ({ nome: t.nome, palavras: t.palavras || "" }));
+  return `<h2 class="frh">Temas e palavras-chave<span>${T.length}</span></h2><p style="color:var(--mut);margin:8px 0">Quando a letra tem as palavras de um tema pelo menos duas vezes, o tema é marcado sozinho. Escreva sem acento e separe por vírgula. Um * no fim vale para qualquer final: chaga* pega chaga e chagas.</p>` +
+    T.map((t, i) => `<div class="au"><div class="two"><div class="f"><label for="tn${i}">Tema</label><input id="tn${i}" data-tn="${i}" value="${esc(t.nome)}"></div><div class="f"><label for="tp${i}">Palavras</label><textarea id="tp${i}" data-tp="${i}" style="min-height:60px">${esc(t.palavras)}</textarea></div></div></div>`).join("") +
+    `<div class="acts"><button class="btn" data-te="add">Adicionar tema</button><button class="btn pri" data-te="save">Salvar temas</button><button class="btn" data-te="retag">Marcar temas em todas as faixas com letra</button></div><p id="teMsg" style="color:var(--mut)"></p>`;
+}
+const temasCopia = () => S.temasEd || (S.temasEd = temasAtivos().map(t => ({ nome: t.nome, palavras: t.palavras || "" })));
+document.addEventListener("input", e => {
+  const i = e.target.dataset?.tn ?? e.target.dataset?.tp; if (i === undefined || !S.isAdmin) return;
+  temasCopia()[+i][e.target.dataset.tn !== undefined ? "nome" : "palavras"] = e.target.value;
+});
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-te]"); if (!b || !S.isAdmin) return; const m = t => { const el = $("teMsg"); if (el) el.textContent = t; };
+  try {
+    if (b.dataset.te === "add") { temasCopia().push({ nome: "", palavras: "" }); render(); $("tn" + (S.temasEd.length - 1))?.focus(); }
+    if (b.dataset.te === "save") {
+      const T = temasCopia().filter(t => t.nome.trim()); const bt = writeBatch(fs);
+      S.temas.forEach(t => bt.delete(doc(fs, "temas", t.id)));
+      T.forEach((t, i) => bt.set(doc(fs, "temas", "t" + String(i + 1).padStart(2, "0")), { nome: t.nome.trim(), palavras: t.palavras.trim(), ordem: i + 1 }));
+      await bt.commit(); S.temasEd = null; toast("Temas salvos."); render();
+    }
+    if (b.dataset.te === "retag") {
+      let n = 0;
+      for (const f of S.faixas.filter(f => (f.letra || "").trim())) {
+        const novos = temasDaLetra(f.letra).filter(t => !(f.temas || []).includes(t));
+        if (novos.length) { await updateDoc(doc(fs, "faixas", f.id), { temas: [...(f.temas || []), ...novos] }); n++; }
+      }
+      m(n ? n + (n === 1 ? " faixa ganhou" : " faixas ganharam") + " temas novos." : "Nenhum tema novo para marcar.");
+    }
+  } catch (x) { m("Não deu certo: " + (x.code || x.message)); }
 });
