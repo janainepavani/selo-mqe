@@ -1,0 +1,7 @@
+[
+  {
+    "origin": ["https://janainepavani.github.io"],
+    "method": ["GET"],
+    "maxAgeSeconds": 3600
+  }
+]

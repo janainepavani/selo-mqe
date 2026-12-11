@@ -164,7 +164,7 @@ function openSheet(f){
   $("fCompositor").value=f?.compositor||"";$("fTipo").value=f?.tipo||"A confirmar";
   $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";
   $("fLetra").value=f?.letra||"";$("fDrive").value=f?.drive||"";fTemas=(f?.temas||[]).slice();
-  setDrive();renderTemas();renderArq(f);
+  setDrive();renderTemas();renderArq(f);renderTr();
   $("fDel").style.display=f?"":"none";$("fDel").textContent="Excluir";
   $("ftitle").textContent=S.canEdit?$("ftitle").textContent:"Faixa";
   for(const el of $("form").querySelectorAll("input,select,textarea"))el.disabled=!S.canEdit;
@@ -347,7 +347,7 @@ $("fTemas").addEventListener("keydown", e => { if (e.target.id === "novoTema" &&
 const tam = b => b > 1e6 ? (b / 1e6).toFixed(1).replace(".", ",") + " MB" : Math.round(b / 1e3) + " KB";
 function renderArq(f) {
   const L = f?.arquivos || [];
-  const lista = L.map((a, i) => `<div class="au"><div class="h"><span><b>${esc(TIPO[a.tipo] || "Áudio")}</b> · ${esc(a.nome)} · ${tam(a.tam || 0)}</span>${S.canEdit ? `<button type="button" class="x" data-rmarq="${i}" aria-label="Remover ${esc(a.nome)}">✕</button>` : ""}</div><audio controls preload="none" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}"></audio></div>`).join("");
+  const lista = L.map((a, i) => `<div class="au"><div class="h"><span><b>${esc(TIPO[a.tipo] || "Áudio")}</b> · ${esc(a.nome)} · ${tam(a.tam || 0)}</span>${S.canEdit ? `<span><button type="button" class="btn" data-tr="${i}" style="min-height:36px;padding:4px 12px">Transcrever</button><button type="button" class="x" data-rmarq="${i}" aria-label="Remover ${esc(a.nome)}">✕</button></span>` : ""}</div><audio controls preload="none" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}"></audio></div>`).join("");
   const up = !S.canEdit ? "" : f ? `<div class="up"><select id="upTipo" aria-label="Tipo do áudio"><option value="ouvir">Para ouvir (MP3)</option><option value="master">Master (WAV)</option><option value="outro">Outro</option></select><label class="btn">Enviar áudio<input type="file" id="upFile" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff" hidden></label><span id="upMsg" style="color:var(--mut);font-size:14px"></span></div>` : `<p style="color:var(--mut);margin:0;font-size:14px">Salve a faixa primeiro para enviar áudios.</p>`;
   $("arq").innerHTML = (lista || (S.canEdit ? "" : `<p style="color:var(--mut);margin:0;font-size:14px">Nenhum áudio ainda.</p>`)) + up;
 }
@@ -376,3 +376,50 @@ document.addEventListener("click", async e => {
 // mantém a lista de áudios em dia com o que chega do banco, sem mexer no que está sendo digitado
 let lastArq = "";
 setInterval(() => { if (!$("sheet").classList.contains("open") || !editId) return; const f = S.faixas.find(x => x.id === editId); const k = JSON.stringify(f?.arquivos || []); if (k !== lastArq) { lastArq = k; renderArq(f); } }, 700);
+
+
+// ---------- Transcrição da letra (roda no navegador de quem usa, com o Whisper) ----------
+let asrP = null, trBusy = false;
+const trMsg = t => { const el = $("trMsg"); if (el) el.textContent = t; };
+function renderTr() {
+  $("trBox").innerHTML = !S.canEdit ? "" : `<div class="up" style="margin-top:8px"><label class="btn">Transcrever de um arquivo<input type="file" id="trFile" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff" hidden></label><span id="trMsg" style="color:var(--mut);font-size:14px">Funciona melhor no computador. Na primeira vez baixa o modelo (cerca de 250 MB).</span></div>`;
+}
+function getASR() {
+  if (!asrP) {
+    asrP = (async () => {
+      const T = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js");
+      return T.pipeline("automatic-speech-recognition", "Xenova/whisper-small", { dtype: "q8", device: "wasm",
+        progress_callback: p => { if (p.status === "progress" && /onnx/.test(p.file || "")) trMsg("Baixando o modelo (só na primeira vez)… " + Math.round(p.progress || 0) + "%"); } });
+    })();
+    asrP.catch(() => { asrP = null; });
+  }
+  return asrP;
+}
+async function decodeAudio(buf) {
+  const C = window.AudioContext || window.webkitAudioContext; const ctx = new C({ sampleRate: 16000 });
+  const ab = await ctx.decodeAudioData(buf); let d = ab.getChannelData(0);
+  if (ab.numberOfChannels > 1) { const r = ab.getChannelData(1), m = new Float32Array(d.length); for (let i = 0; i < d.length; i++) m[i] = (d[i] + r[i]) / 2; d = m; }
+  ctx.close?.(); return d;
+}
+async function transcrever(buf) {
+  if (trBusy) return; trBusy = true;
+  try {
+    trMsg("Preparando o áudio…"); const audio = await decodeAudio(buf);
+    const asr = await getASR();
+    trMsg("Transcrevendo… pode levar alguns minutos. Deixe esta tela aberta.");
+    const out = await asr(audio, { language: "portuguese", task: "transcribe", chunk_length_s: 30, stride_length_s: 5, return_timestamps: true });
+    const txt = (out.chunks || []).map(c => c.text.trim()).filter(Boolean).join("\n") || (out.text || "").trim();
+    const L = $("fLetra"); L.value = L.value.trim() ? L.value.trim() + "\n\n" + txt : txt;
+    trMsg("Pronto. Revise a letra, corrija o que a máquina errou e toque em Salvar.");
+  } catch (e) { trMsg("Não consegui transcrever: " + (e.message || e)); }
+  trBusy = false;
+}
+document.addEventListener("change", async e => {
+  if (e.target.id !== "trFile" || !S.canEdit) return; const f = e.target.files[0]; if (f) transcrever(await f.arrayBuffer());
+});
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-tr]"); if (!b || !S.canEdit || !editId) return;
+  const a = (S.faixas.find(x => x.id === editId)?.arquivos || [])[+b.dataset.tr]; if (!a) return;
+  try { trMsg("Buscando o áudio…"); const r = await fetch(a.url); if (!r.ok) throw 0; transcrever(await r.arrayBuffer()); }
+  catch (x) { trMsg("Não consegui abrir o áudio do app. Use Transcrever de um arquivo, escolhendo o mesmo áudio do seu computador."); }
+});

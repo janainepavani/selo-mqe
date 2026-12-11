@@ -16,6 +16,9 @@ Web app (PWA) para gerir o selo: faixas por frente e por etapa (da origem ao lan
 - `allowed/{email}`: role (`editor` | `leitor`), addedAt
 - `users/{uid}`: email, status (`pending` | `active` | `blocked`), createdAt
 
+## Transcrição da letra
+O botão Transcrever usa o Whisper (modelo `Xenova/whisper-small`, via transformers.js) rodando no navegador de quem usa. Nada é enviado para fora. Na primeira vez o navegador baixa o modelo (cerca de 250 MB) e guarda. Para transcrever os áudios já enviados ao app, o bucket precisa de CORS: no Cloud Shell, `gsutil cors set cors.json gs://selo-mqe.firebasestorage.app`.
+
 ## Publicar
 1. Colar o `firebaseConfig` do projeto em `firebase-config.js`.
 2. Regras: copiar `firestore.rules` no console do Firebase (Firestore Database, aba Regras) e `storage.rules` (Storage, aba Regras) e publicar.
