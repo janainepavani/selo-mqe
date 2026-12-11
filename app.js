@@ -1062,7 +1062,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "11/12 19h25";
+const VERSAO = "11/12 19h40";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1190,7 +1190,7 @@ function renderPed(f) {
   const L = pedDe(f.id);
   el.innerHTML = L.map(p => { const r = p.resposta || {};
     return `<div class="au"><div class="h"><b>${p.status === "respondido" ? (p.aplicado ? "Dados aplicados na faixa" : "Produtor respondeu") : "Aguardando o produtor"}</b><span style="color:var(--mut)">pedido em ${fmt(isoD(new Date(p.criadoEm || Date.now())))}</span></div>
-    ${p.status === "respondido" ? `<p style="margin:6px 0 0">${esc(r.nomeResp || "")}${p.respondidoEm ? " em " + fmt(isoD(new Date(p.respondidoEm))) : ""}${(p.arquivos || []).length ? " · enviou " + (p.arquivos.length === 1 ? "1 áudio" : p.arquivos.length + " áudios") : ""}</p>
+    ${p.status === "respondido" ? `<p style="margin:6px 0 0">${esc(r.nomeResp || "")}${p.respondidoEm ? " em " + fmt(isoD(new Date(p.respondidoEm))) : ""}${(p.arquivos || []).length ? " · enviou " + (p.arquivos.length === 1 ? "1 arquivo" : p.arquivos.length + " arquivos") + " (" + [["master", "áudio"], ["capa", "capa"], ["canvas", "Canvas"]].map(([t, n]) => { const q = p.arquivos.filter(a => (a.tipo || "master") === t).length; return q ? q + " " + n + (q > 1 && t !== "canvas" ? "s" : "") : ""; }).filter(Boolean).join(", ") + ")" : ""}</p>
       <details style="margin-top:6px"><summary style="cursor:pointer;color:var(--mid);font-weight:600">Ver o que foi preenchido</summary>${CAMPOS.filter(([k]) => (r[k] || "").trim()).map(([k, t]) => `<div class="rel-l"><span>${esc(t.split(/[:(,]/)[0])}</span><p>${esc(r[k])}</p></div>`).join("")}</details>
       ${S.canEdit ? `<div class="acts"><button type="button" class="btn${p.aplicado ? "" : " pri"}" data-pedapl="${esc(p.id)}">${p.aplicado ? "Aplicar de novo" : "Aplicar na faixa"}</button></div>` : ""}` :
     `<div class="up" style="margin-top:6px"><button type="button" class="btn" data-pedcopia="${esc(p.id)}">Copiar mensagem com o link</button></div>`}</div>`; }).join("") +
