@@ -724,21 +724,26 @@ function streamsBox() {
     for (const x of M) { T.total += x.total || 0; T.redes += x.redes || 0;
       for (const [l, q] of Object.entries(x.lojas || {})) T.lojas[l] = (T.lojas[l] || 0) + q;
       for (const [l, q] of Object.entries(x.lojasRedes || {})) T.lojasRedes[l] = (T.lojasRedes[l] || 0) + q;
-      for (const [k, f] of Object.entries(x.faixas || {})) { const F = T.faixas[k] ??= { ...f, qtd: 0, redes: 0 }; F.qtd += f.qtd || 0; F.redes += f.redes || 0; } }
+      for (const [k, f] of Object.entries(x.faixas || {})) { const F = T.faixas[k] ??= { ...f, qtd: 0, redes: 0, lojas: {} }; F.qtd += f.qtd || 0; F.redes += f.redes || 0; for (const [l, q] of Object.entries(f.lojas || {})) F.lojas[l] = (F.lojas[l] || 0) + q; } }
     m = T;
   }
   const imp = S.canEdit ? `<div class="up" style="margin-top:8px">${S.streams.length ? `<button class="btn" id="catSt">Levar as faixas dos relatórios para o Catálogo</button>` : ""}<label class="btn">Importar relatório da ONErpm<input type="file" id="oneFile" accept=".xlsx,.xls,.csv" hidden></label><span id="oneMsg" style="color:var(--mut);font-size:14px">No painel da ONErpm, na conta do selo: Accounting, Monthly Reports, formato Detailed.</span></div>` : "";
   if (!m) return `<h2 class="frh">Streams por plataforma (ONErpm)</h2>${imp || `<p class="empty">Nenhum relatório importado ainda.</p>`}`;
   const lojas = Object.entries(m.lojas || {}).sort((a, b) => b[1] - a[1]), max = lojas[0]?.[1] || 1;
-  const todasF = Object.values(m.faixas || {}).sort((a, b) => b.qtd - a.qtd);
+  const plats = [...new Set([...Object.keys(m.lojas || {}), ...Object.keys(m.lojasRedes || {})])];
+  const temPorLoja = Object.values(m.faixas || {}).some(f => f.lojas);
+  const pl = plats.includes(S.platSt) && temPorLoja ? S.platSt : "";
+  const val = f => pl ? (f.lojas || {})[pl] || 0 : f.qtd;
+  const todasF = Object.values(m.faixas || {}).filter(f => !pl || val(f) > 0).sort((a, b) => val(b) - val(a));
   const top = todasF;
   return `<h2 class="frh">Streams por plataforma (ONErpm)<span>${nf(Math.round(m.total || 0))}</span></h2>
   <div class="bar" style="margin-top:8px"><select id="mesSt" aria-label="Mês do relatório">${M.length > 1 ? `<option value="*"${m.mes === "*" ? " selected" : ""}>Todos os meses (${M.length})</option>` : ""}${M.map(x => `<option value="${esc(x.mes)}"${x.mes === m.mes ? " selected" : ""}>${esc(mesNome(x.mes))}</option>`).join("")}</select>${S.canEdit ? `<button class="btn" data-apagast="${esc(m.mes)}" style="color:#b0263b${m.mes === "*" ? ";display:none" : ""}">Apagar este mês</button><button class="btn" data-apagast="*" style="color:#b0263b">Apagar todos os relatórios</button>` : ""}</div>
   <p style="color:var(--mut);font-size:13px;margin:4px 0 8px">${m.mes === "*" ? "Soma dos meses importados. O mês mais recente costuma vir incompleto: o Spotify e outras plataformas informam com um ou dois meses de atraso. " : ""}${m.arquivo ? "Arquivo " + esc(m.arquivo) + " · " : ""}${m.importado ? "importado em " + fmt(isoD(new Date(m.importado))) : ""}</p>
   <p style="color:var(--mut);margin:6px 0 2px;font-weight:600">Plataformas de música</p>
-  ${lojas.map(([l, q]) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}</span><b>${nf(Math.round(q))}</b></div><div style="height:10px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / max * 100).toFixed(1)}%;background:var(--ocre);border-radius:6px"></div></div></div>`).join("")}
-  ${m.redes ? `<p style="color:var(--mut);margin:16px 0 2px;font-weight:600">Redes sociais: as músicas usadas em vídeos (${nf(Math.round(m.redes))})</p>` + Object.entries(m.lojasRedes || {}).sort((a, b) => b[1] - a[1]).map(([l, q]) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}</span><b>${nf(Math.round(q))}</b></div><div style="height:10px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / Math.max(...Object.values(m.lojasRedes)) * 100).toFixed(1)}%;background:var(--gold);border-radius:6px"></div></div></div>`).join("") : ""}
-  <p style="color:var(--mut);margin:14px 0 4px;font-weight:600">${m.mes === "*" ? "Faixas no período, da mais ouvida para a menos ouvida" : "Faixas no mês, da mais ouvida para a menos ouvida"} (${todasF.length})</p>${top.map((x, i) => `<button class="pd stl" data-st="${esc(x.isrc || "")}" data-stt="${esc(x.titulo || "")}"><div style="width:26px;color:var(--mut)">${i + 1}</div><div style="flex:1"><div class="t">${esc(x.titulo)}</div><div style="color:var(--mut);font-size:13px">${esc(separaCreditos(x.artista).artista || x.artista || "")}${x.redes ? " · " + nf(Math.round(x.redes)) + " em vídeos nas redes" : ""}</div></div><b>${nf(Math.round(x.qtd))}</b></button>`).join("")}${imp}`;
+  ${lojas.map(([l, q]) => `<div style="margin:6px 0;cursor:pointer" data-platst="${esc(l)}" title="Ver as faixas mais ouvidas em ${esc(l)}"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}</span><b>${nf(Math.round(q))}</b></div><div style="height:10px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / max * 100).toFixed(1)}%;background:var(--ocre);border-radius:6px"></div></div></div>`).join("")}
+  ${m.redes ? `<p style="color:var(--mut);margin:16px 0 2px;font-weight:600">Redes sociais: as músicas usadas em vídeos (${nf(Math.round(m.redes))})</p>` + Object.entries(m.lojasRedes || {}).sort((a, b) => b[1] - a[1]).map(([l, q]) => `<div style="margin:6px 0;cursor:pointer" data-platst="${esc(l)}"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}</span><b>${nf(Math.round(q))}</b></div><div style="height:10px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / Math.max(...Object.values(m.lojasRedes)) * 100).toFixed(1)}%;background:var(--gold);border-radius:6px"></div></div></div>`).join("") : ""}
+  <div class="bar" style="margin:14px 0 0"><select id="platSt" aria-label="Ver as faixas por plataforma">${[["", "Todas as plataformas de música"], ...plats.map(p => [p, p])].map(([k, t]) => `<option value="${esc(k)}"${pl === k ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>${!temPorLoja && plats.length ? `<p style="color:var(--mut);font-size:13px;margin:4px 0">Para ver as faixas por plataforma, importe o relatório de novo: a importação antiga não guardou essa divisão.</p>` : ""}
+  <p style="color:var(--mut);margin:10px 0 4px;font-weight:600">${pl ? esc(pl) + ": " : ""}${m.mes === "*" ? "Faixas no período, da mais ouvida para a menos ouvida" : "Faixas no mês, da mais ouvida para a menos ouvida"} (${todasF.length})</p>${top.map((x, i) => `<button class="pd stl" data-st="${esc(x.isrc || "")}" data-stt="${esc(x.titulo || "")}"><div style="width:26px;color:var(--mut)">${i + 1}</div><div style="flex:1"><div class="t">${esc(x.titulo)}</div><div style="color:var(--mut);font-size:13px">${esc(separaCreditos(x.artista).artista || x.artista || "")}${x.redes ? " · " + nf(Math.round(x.redes)) + " em vídeos nas redes" : ""}</div></div><b>${nf(Math.round(val(x)))}</b></button>`).join("")}${imp}`;
 }
 const mesNome = k => { const [y, mm] = String(k).split("-"); return (["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"][+mm - 1] || k) + " de " + y; };
 function mesDe(v) {
@@ -778,7 +783,7 @@ document.addEventListener("change", async e => {
       const loja = LOJA(r[col.loja]); const rede = REDE(loja); const isrc = col.isrc >= 0 ? String(r[col.isrc]).toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
       const titulo = col.titulo >= 0 ? String(r[col.titulo]).trim() : ""; const k = isrc || chave(titulo) || "sem-titulo";
       if (rede) { M.redes += q; M.lojasRedes[loja] = (M.lojasRedes[loja] || 0) + q; } else { M.total += q; M.lojas[loja] = (M.lojas[loja] || 0) + q; }
-      const F = M.faixas[k] ??= { titulo: titulo || isrc, isrc, artista: col.artista >= 0 ? String(r[col.artista]).trim() : "", qtd: 0, redes: 0 }; if (rede) F.redes += q; else F.qtd += q;
+      const F = M.faixas[k] ??= { titulo: titulo || isrc, isrc, artista: col.artista >= 0 ? String(r[col.artista]).trim() : "", qtd: 0, redes: 0, lojas: {} }; if (rede) F.redes += q; else F.qtd += q; F.lojas[loja] = (F.lojas[loja] || 0) + q;
     }
     const meses = Object.values(porMes); if (!meses.length) throw new Error("o relatório não tem linhas com quantidade.");
     for (const M of meses) {
@@ -1045,7 +1050,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "11/12 13h45";
+const VERSAO = "11/12 13h50";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1058,3 +1063,6 @@ document.addEventListener("click", e => {
   if (!f) { toast("Essa faixa ainda não está no Catálogo. Toque em Levar as faixas dos relatórios para o Catálogo."); return; }
   if (S.parceiro) openVer(f.id); else openSheet(f);
 });
+
+document.addEventListener("change", e => { if (e.target.id === "platSt") { S.platSt = e.target.value; render(); } });
+document.addEventListener("click", e => { const b = e.target.closest("[data-platst]"); if (b) { S.platSt = S.platSt === b.dataset.platst ? "" : b.dataset.platst; render(); document.getElementById("platSt")?.scrollIntoView({ block: "center", behavior: "smooth" }); } });
