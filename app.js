@@ -592,7 +592,7 @@ document.addEventListener("click", async e => {
     const k = cp.dataset.copia, fim = new Date(k + "T12:00"); fim.setDate(fim.getDate() + 6);
     const L = S.diario.filter(x => isoD(semanaDe(x.data || hoje())) === k).sort((a, b) => (a.data || "").localeCompare(b.data || "") || (a.criado || 0) - (b.criado || 0));
     const linha = x => { const d = new Date(x.data + "T12:00"); return "- " + DIAS[d.getDay()] + " " + d.getDate() + ": " + x.texto.replace(/\s+/g, " ").trim(); };
-    const txt = `Selo Músicas que Evangelizam\nRelatório da semana de ${fmt(k)} a ${fmt(isoD(fim))}\n\nO que foi feito\n${L.filter(x => x.tipo !== "auto").map(linha).join("\n") || "- (sem registros)"}\n\nMovimento no app\n${L.filter(x => x.tipo === "auto").map(linha).join("\n") || "- (sem movimento)"}\n`;
+    const txt = `Selo Músicas que Evangelizam\nRelatório da semana de ${fmt(k)} a ${fmt(isoD(fim))}\n\nO que foi feito\n${L.filter(x => x.tipo !== "auto").map(linha).join("\n") || "- (sem registros)"}\n\nResumo do trabalho no app\n${resumoAuto(L.filter(x => x.tipo === "auto")).map(t => "- " + t).join("\n") || "- (sem movimento)"}${maisOuvidas(10).length ? "\n\nMúsicas mais ouvidas (relatórios da ONErpm)\n" + maisOuvidas(10).map((f, n) => (n + 1) + ". " + f.titulo + (f.art ? " (" + f.art + ")" : "") + ": " + nf(Math.round(f.qtd)) + " streams").join("\n") : ""}\n`;
     try { await navigator.clipboard.writeText(txt); toast("Relatório copiado. É só colar no e-mail ou no WhatsApp."); } catch (x) { toast("Não consegui copiar automaticamente."); }
   }
 });
@@ -842,8 +842,9 @@ function relatorio() {
   <table class="rel-tb"><tbody>${etapas.map(([e, n]) => `<tr><td>${e}</td><td class="r">${n}</td></tr>`).join("")}</tbody></table>
   ${porFrente.length ? `<p class="rel-v">Por frente: ${porFrente.map(([n, q]) => esc(n) + " " + q).join(" · ")}</p>` : ""}
   ${prox.length ? `<h2 class="rel-h">Próximos lançamentos</h2>${prox.map(f => `<div class="rel-l"><span>${fmt(f.data)}</span><p><b>${esc(f.titulo)}</b>${f.artista ? " · " + esc(f.artista) : ""} · ${ETAPAS[+f.etapa]}</p></div>`).join("")}` : ""}
-  <h2 class="rel-h">Movimento no app</h2>
-  ${autos.map(x => `<div class="rel-l"><span>${dia(x.data)}</span><p>${esc(x.texto)}</p></div>`).join("") || `<p class="rel-v">Sem movimento registrado.</p>`}
+  <h2 class="rel-h">Resumo do trabalho no app</h2>
+  ${(() => { const r = resumoAuto(autos); return r.length ? `<ul class="rel-ul">${r.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : `<p class="rel-v">Sem movimento registrado.</p>`; })()}
+  ${(() => { const T = maisOuvidas(10); return T.length ? `<h2 class="rel-h">Músicas mais ouvidas</h2><p class="rel-v" style="margin-top:0">Plataformas de música, somando os relatórios da ONErpm importados (${S.streams.length} ${S.streams.length === 1 ? "mês" : "meses"}).</p><table class="rel-tb"><thead><tr><th>#</th><th>Música</th><th>Streams</th><th>Spotify</th></tr></thead><tbody>${T.map((f, n) => `<tr><td>${n + 1}</td><td>${esc(f.titulo)}${f.art ? `<br><span style="color:var(--mut);font-size:13px">${esc(f.art)}</span>` : ""}</td><td class="r">${nf(Math.round(f.qtd))}</td><td class="r">${f.sp ? nf(Math.round(f.sp)) : "–"}</td></tr>`).join("")}</tbody></table>` : ""; })()}
   <h2 class="rel-h">Pendências abertas (${abertas.length})</h2>
   ${abertas.map(p => `<div class="rel-l"><span>${esc(p.area || "")}</span><p>${esc(p.texto)}${p.prazo ? " · até " + fmt(p.prazo) : ""}</p></div>`).join("") || `<p class="rel-v">Nenhuma.</p>`}
   <div class="rel-pe">Janaine Pavani · Diretora artística · Selo Músicas que Evangelizam · gerado em ${fmt(hoje())}</div>
@@ -1055,7 +1056,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "11/12 14h25";
+const VERSAO = "11/12 14h30";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1083,3 +1084,34 @@ document.addEventListener("click", async e => {
   } catch (x) { window.open(a.url, "_blank", "noopener"); }
   b.textContent = txt;
 });
+
+// Resumo do que o app registrou na semana, em poucas frases (no lugar da lista de cada movimento)
+function resumoAuto(L) {
+  const T = L.map(x => x.texto || ""), r = [];
+  const conta = re => T.filter(t => re.test(t));
+  const plural = (n, um, varios) => n + " " + (n === 1 ? um : varios);
+  const lista = (arr, max = 4) => arr.slice(0, max).join(", ") + (arr.length > max ? " e outras" : "");
+  const nomes = (arr, re) => [...new Set(arr.map(t => (t.match(re) || [])[1]).filter(Boolean))];
+  const nov = conta(/^Nova faixa: /), catalogo = T.map(t => +(t.match(/^(\d+) faixas? entr/) || [])[1] || 0).reduce((a, b) => a + b, 0);
+  if (nov.length) r.push(plural(nov.length, "faixa nova foi cadastrada", "faixas novas foram cadastradas") + ": " + lista(nomes(nov, /^Nova faixa: (.*?)(?: \(|$)/)) + ".");
+  if (catalogo) r.push(plural(catalogo, "faixa entrou", "faixas entraram") + " no Catálogo pelo relatório da ONErpm.");
+  const et = conta(/ passou para /);
+  if (et.length) { const lanc = nomes(et, /^(.*) passou para Lançado/); r.push(plural(et.length, "faixa avançou", "faixas avançaram") + " de etapa" + (lanc.length ? ", e " + plural(lanc.length, "foi lançada", "foram lançadas") + ": " + lista(lanc) : "") + "."); }
+  const dir = conta(/: direitos agora /); if (dir.length) r.push("Andamento nos direitos de " + plural(dir.length, "faixa", "faixas") + ".");
+  const au = conta(/^Áudio enviado/); if (au.length) r.push(plural(au.length, "áudio foi enviado", "áudios foram enviados") + " para o app.");
+  const vid = conta(/^Vídeo registrado/); if (vid.length) r.push(plural(vid.length, "vídeo foi registrado", "vídeos foram registrados") + " no acervo.");
+  const env = conta(/^Enviada ao artista/); if (env.length) r.push(plural(env.length, "faixa foi enviada", "faixas foram enviadas") + " aos artistas para aprovação.");
+  const apr = conta(/ aprovou /), aj = conta(/ pediu ajustes /);
+  if (apr.length || aj.length) r.push([apr.length ? plural(apr.length, "aprovação recebida", "aprovações recebidas") : "", aj.length ? plural(aj.length, "pedido de ajuste", "pedidos de ajuste") : ""].filter(Boolean).join(" e ") + " dos artistas.");
+  const pc = conta(/^Pendência concluída/); if (pc.length) r.push(plural(pc.length, "pendência concluída", "pendências concluídas") + ".");
+  if (conta(/^Número registrado|^Números atualizados/).length) r.push("Números de Spotify, Instagram e YouTube atualizados.");
+  if (conta(/^Relatório da ONErpm importado/).length) r.push("Relatório de streams da ONErpm importado.");
+  const ac = conta(/^Acesso liberado/); if (ac.length) r.push(plural(ac.length, "pessoa ganhou", "pessoas ganharam") + " acesso ao app.");
+  return r;
+}
+// Mais ouvidas nas plataformas de música, somando todos os relatórios importados
+function maisOuvidas(n) {
+  const T = {};
+  for (const m of S.streams) for (const [k, f] of Object.entries(m.faixas || {})) { const F = T[k] ??= { titulo: f.titulo, art: separaCreditos(f.artista).artista, qtd: 0, sp: 0 }; F.qtd += f.qtd || 0; F.sp += (f.lojas || {}).Spotify || 0; }
+  return Object.values(T).filter(f => f.qtd > 0).sort((a, b) => b.qtd - a.qtd).slice(0, n);
+}
