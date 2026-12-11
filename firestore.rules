@@ -47,6 +47,15 @@ service cloud.firestore {
     }
 
     // Dados do selo: a equipe lê tudo; a ONErpm lê só a vitrine e os números; quem edita escreve
+    // Pedido de dados ao produtor: quem tem o link preenche os dados e envia áudios uma vez
+    match /pedidos/{tok} {
+      allow get: if true;
+      allow update: if resource.data.status == 'enviado'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resposta', 'respondidoEm', 'arquivos'])
+        && request.resource.data.status in ['enviado', 'respondido']
+        && request.resource.data.arquivos is list && request.resource.data.arquivos.size() <= 10;
+    }
+
     match /{col}/{id} {
       allow read: if !(col in ['allowed', 'users'])
         && (isTeam() || (isPartner() && col in ['vitrine', 'nums', 'streams', 'temas']));

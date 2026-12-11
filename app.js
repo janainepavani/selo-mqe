@@ -58,7 +58,8 @@ const ETAPAS=["Origem","Curadoria","Pós-produção","Aprovação","Preparação
 const DIR=["Pendente","Em liberação","Liberado"];
 const MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
 const TOK = new URLSearchParams(location.search).get("aprovar");
-const S={aprov:[],vitrine:[],parceiro:false,streams:[],diario:[],printRes:null,temas:[],tema:"",temasEd:null,canEdit:false,isAdmin:false,users:[],allowed:[],met:"spotify_ouvintes",faixas:[],pend:[],nums:[],frentes:[],fr:"",frEdit:null,etapa:-1,q:"",view:"faixas",ok:false};
+const TOKD = new URLSearchParams(location.search).get("dados");
+const S={pedidos:[],aprov:[],vitrine:[],parceiro:false,streams:[],diario:[],printRes:null,temas:[],tema:"",temasEd:null,canEdit:false,isAdmin:false,users:[],allowed:[],met:"spotify_ouvintes",faixas:[],pend:[],nums:[],frentes:[],fr:"",frEdit:null,etapa:-1,q:"",view:"faixas",ok:false};
 try{S.fr=localStorage.getItem("selo-frente")||"";S.ordCat=localStorage.getItem("selo-ordcat")||"az"}catch(e){}
 const FR=()=>S.frentes.slice().sort((a,b)=>(a.ordem??99)-(b.ordem??99)||(a.nome||"").localeCompare(b.nome||"","pt"));
 const frNome=id=>(S.frentes.find(f=>f.id===id)||{}).nome||"Sem frente";
@@ -105,7 +106,10 @@ function faixas(){
   const blocos=ordem.filter(k=>porFr[k]).map(k=>(S.fr?"":`<h2 class="frh">${esc(frNome(k))}<span>${porFr[k].length}</span></h2>`)+projetos(porFr[k])).join("");
   const novas=S.aprov.filter(a=>a.status!=="enviado"&&!a.visto);
   const banner=novas.length?`<div class="note"><b>${novas.length===1?"Resposta de artista":"Respostas de artistas"}</b>${novas.map(a=>`<div class="pd"><div style="flex:1"><div class="t">${esc(a.titulo)}</div><div style="color:var(--mut);font-size:14px">${esc(a.nomeResp||a.artista||"")} ${a.status==="aprovado"?"aprovou":"pediu ajustes"}</div></div><button class="btn" data-id="${esc(a.faixa)}" data-abre>Ver</button></div>`).join("")}</div>`:"";
-  return banner+`<div class="bar"><input id="q" type="search" placeholder="Buscar faixa, artista, tema ou trecho da letra" value="${esc(S.q)}" aria-label="Buscar"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${[...new Set([...temasAtivos().map(t=>t.nome),...S.faixas.flatMap(f=>f.temas||[])])].map(t=>`<option${S.tema===t?" selected":""}>${esc(t)}</option>`).join("")}</select><button class="btn pri ed" id="add">Nova faixa</button>${filtro}</div>`+
+  const pedR=S.pedidos.filter(p=>p.status==="respondido"&&!p.aplicado&&!p.visto);
+  const banner2=pedR.length?`<div class="note"><b>${pedR.length===1?"Dados recebidos do produtor":"Dados recebidos dos produtores"}</b>${pedR.map(p=>`<div class="pd"><div style="flex:1"><div class="t">${esc((p.resposta||{}).titulo||p.titulo)}</div><div style="color:var(--mut);font-size:14px">${esc((p.resposta||{}).nomeResp||"")} preencheu. Confira e aplique na faixa.</div></div><button class="btn" data-id="${esc(p.faixa)}" data-abre>Ver</button></div>`).join("")}</div>`:"";
+  const novoPed=S.canEdit?`<form class="bar ed" id="pedNovo"><input id="pedTit" placeholder="Nome da música nova para pedir os dados ao produtor" aria-label="Nome da música nova"><button class="btn">Pedir dados</button></form>`:"";
+  return banner+banner2+novoPed+`<div class="bar"><input id="q" type="search" placeholder="Buscar faixa, artista, tema ou trecho da letra" value="${esc(S.q)}" aria-label="Buscar"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${[...new Set([...temasAtivos().map(t=>t.nome),...S.faixas.flatMap(f=>f.temas||[])])].map(t=>`<option${S.tema===t?" selected":""}>${esc(t)}</option>`).join("")}</select><button class="btn pri ed" id="add">Nova faixa</button>${filtro}</div>`+
   (L.length?blocos:`<p class="empty">Nenhuma faixa ${S.q||S.etapa>=0||S.fr?"com esse filtro":"ainda"}.</p>`);
 }
 function projetos(L){
@@ -206,7 +210,7 @@ function openSheet(f){
   $("fCompositor").value=f?.compositor||"";$("fTipo").value=f?.tipo||"A confirmar";
   $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";$("fIsrc").value=f?.isrc||"";$("fVitrine").checked=!!f?.vitrine;$("fLink").value=f?.link||"";
   $("fLetra").value=f?.letra||"";$("fDrive").value=f?.drive||"";fTemas=(f?.temas||[]).slice();fTemasOff=[];if($("tmMsg"))$("tmMsg").textContent="";
-  fVideos=JSON.parse(JSON.stringify(f?.videos||[]));renderVid();setDrive();renderTemas();renderArq(f);renderTr();$("fFicha").value=f?.ficha||"";renderApv(f);if(f)marcarVisto(f.id);
+  fVideos=JSON.parse(JSON.stringify(f?.videos||[]));renderVid();setDrive();renderTemas();renderArq(f);renderTr();$("fFicha").value=f?.ficha||"";renderApv(f);renderPed(f);if(f)marcarVisto(f.id);
   $("fDel").style.display=f?"":"none";$("fDel").textContent="Excluir";
   $("ftitle").textContent=S.canEdit?$("ftitle").textContent:"Faixa";
   for(const el of $("form").querySelectorAll("input,select,textarea"))el.disabled=!S.canEdit;
@@ -397,6 +401,7 @@ async function entrar(user) {
   let got = 0; const ready = () => { if (++got >= (S.parceiro ? 2 : 4)) S.ok = true; render(); };
   const sub = (col, key) => { let first = true; subs.push(onSnapshot(collection(fs, col), s => { S[key] = s.docs.map(d => ({ id: d.id, ...d.data() })); if (first) { first = false; ready(); } else render(); }, () => { if (first) { first = false; ready(); } })); };
   if (S.parceiro) { sub("vitrine", "vitrine"); sub("nums", "nums"); } else { sub("faixas", "faixas"); sub("pend", "pend"); sub("nums", "nums"); sub("frentes", "frentes"); }
+  if (!S.parceiro) subs.push(onSnapshot(collection(fs, "pedidos"), s => { S.pedidos = s.docs.map(d => ({ id: d.id, ...d.data() })); processaPedidos(); if (S.view === "faixas" && S.ok) render(); if ($("sheet").classList.contains("open") && editId) renderPed(S.faixas.find(x => x.id === editId)); }, () => {}));
   if (!S.parceiro) subs.push(onSnapshot(collection(fs, "aprovacoes"), s => { S.aprov = s.docs.map(d => ({ id: d.id, ...d.data() })); processaRespostas(); if (S.view === "faixas" && S.ok) render(); if ($("sheet").classList.contains("open") && editId) renderApv(S.faixas.find(x => x.id === editId)); }, () => {}));
   subs.push(onSnapshot(collection(fs, "streams"), s => { S.streams = s.docs.map(d => ({ id: d.id, ...d.data() })); if ((S.view === "numeros" || S.view === "catalogo") && S.ok) render(); }, () => {}));
   if (!S.parceiro) subs.push(onSnapshot(collection(fs, "diario"), s => { S.diario = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "diario" && S.ok && !diarioDigitando()) render(); }, () => {}));
@@ -407,7 +412,7 @@ async function entrar(user) {
   }
   route();
 }
-onAuthStateChanged(auth, u => { if (TOK) return; if (u) entrar(u); else { pararDados(); S.ok = false; S.isAdmin = false; S.canEdit = false; telaEntrar(); } });
+onAuthStateChanged(auth, u => { if (TOK || TOKD) return; if (u) entrar(u); else { pararDados(); S.ok = false; S.isAdmin = false; S.canEdit = false; telaEntrar(); } });
 
 
 // ---------- Áudios, Drive e temas da faixa ----------
@@ -961,6 +966,7 @@ async function modoAprovar() {
   });
 }
 if (TOK) modoAprovar();
+if (TOKD) modoDados();
 
 
 // ---------- Vídeos: clipes, ao vivo, sessões, cortes e Canvas (só links, nada de arquivo pesado no app) ----------
@@ -1056,7 +1062,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "11/12 14h40";
+const VERSAO = "11/12 18h00";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1151,3 +1157,127 @@ document.addEventListener("click", async e => {
   } catch (x) { $("dMsg").textContent = "Não consegui organizar: " + (x.message || x); }
   b.disabled = false; b.textContent = "Organizar texto";
 });
+
+
+// ---------- Pedido de dados ao produtor: link sem login para preencher os dados da faixa e mandar a master ----------
+const CAMPOS = [
+  ["titulo", "Título da música", 0, 1], ["versao", "Versão, se houver (ao vivo, acústica, remix…)", 0], ["interprete", "Intérprete principal", 0, 1],
+  ["participacao", "Participações especiais (feat.)", 0], ["compositores", "Compositores: nome completo, um por linha (com a divisão em % se houver)", 1, 1],
+  ["editora", "Editora das composições, se houver", 0], ["produtor", "Produção musical", 0, 1], ["arranjo", "Arranjo", 0],
+  ["musicos", "Músicos: instrumento e nome, um por linha (ex.: Piano: Fulano de Tal)", 1, 1], ["gravacao", "Engenharia de gravação", 0], ["mixagem", "Mixagem", 0],
+  ["master", "Masterização", 0], ["estudio", "Estúdio e cidade da gravação", 0], ["ano", "Ano da gravação", 0], ["idioma", "Idioma da letra", 0],
+  ["isrc", "ISRC, se já tiver", 0], ["letra", "Letra completa", 1], ["obs", "Observações", 1]];
+const pedDe = id => S.pedidos.filter(p => p.faixa === id).sort((a, b) => (b.criadoEm || 0) - (a.criadoEm || 0));
+const linkPed = t => location.origin + location.pathname + "?dados=" + t;
+const msgPed = p => `Olá! Para o lançamento de "${p.titulo}" pelo selo Músicas que Evangelizam, preciso dos dados da faixa: compositores, músicos, ficha técnica e letra. Por favor, preencha aqui e, se puder, envie a master pelo mesmo link:\n${linkPed(p.id)}`;
+function fichaDe(r) {
+  const L = [["Produção musical", r.produtor], ["Arranjo", r.arranjo], ["Gravação", r.gravacao], ["Mixagem", r.mixagem], ["Masterização", r.master], ["Estúdio", r.estudio], ["Ano da gravação", r.ano]].filter(x => (x[1] || "").trim()).map(([k, v]) => k + ": " + v.trim());
+  return [(r.musicos || "").trim() ? "Músicos:\n" + r.musicos.trim() : "", L.join("\n")].filter(Boolean).join("\n");
+}
+async function novoPedido(f) {
+  const tok = novoToken();
+  const pre = { titulo: f.titulo || "", interprete: f.artista || "", compositores: (f.compositor || "").split(/\s*,\s*/).filter(Boolean).join("\n"), letra: f.letra || "", isrc: f.isrc || "", idioma: "Português", ...(f.meta || {}) };
+  const p = { faixa: f.id, titulo: f.titulo || "", pre, status: "enviado", arquivos: [], criadoEm: Date.now(), criadoPor: (auth.currentUser?.email || "").toLowerCase(), visto: false, logado: false, aplicado: false };
+  await setDoc(doc(fs, "pedidos", tok), p);
+  logAuto("Dados pedidos ao produtor: " + p.titulo + ".");
+  let copiou = false; try { await navigator.clipboard.writeText(msgPed({ ...p, id: tok })); copiou = true; } catch (x) {}
+  return { tok, copiou };
+}
+function renderPed(f) {
+  const el = $("ped"); if (!el) return;
+  if (!f) { el.innerHTML = S.canEdit ? `<p style="color:var(--mut);margin:0;font-size:14px">Salve a faixa primeiro para pedir os dados ao produtor.</p>` : ""; return; }
+  const L = pedDe(f.id);
+  el.innerHTML = L.map(p => { const r = p.resposta || {};
+    return `<div class="au"><div class="h"><b>${p.status === "respondido" ? (p.aplicado ? "Dados aplicados na faixa" : "Produtor respondeu") : "Aguardando o produtor"}</b><span style="color:var(--mut)">pedido em ${fmt(isoD(new Date(p.criadoEm || Date.now())))}</span></div>
+    ${p.status === "respondido" ? `<p style="margin:6px 0 0">${esc(r.nomeResp || "")}${p.respondidoEm ? " em " + fmt(isoD(new Date(p.respondidoEm))) : ""}${(p.arquivos || []).length ? " · enviou " + (p.arquivos.length === 1 ? "1 áudio" : p.arquivos.length + " áudios") : ""}</p>
+      <details style="margin-top:6px"><summary style="cursor:pointer;color:var(--mid);font-weight:600">Ver o que foi preenchido</summary>${CAMPOS.filter(([k]) => (r[k] || "").trim()).map(([k, t]) => `<div class="rel-l"><span>${esc(t.split(/[:(,]/)[0])}</span><p>${esc(r[k])}</p></div>`).join("")}</details>
+      ${S.canEdit ? `<div class="acts"><button type="button" class="btn${p.aplicado ? "" : " pri"}" data-pedapl="${esc(p.id)}">${p.aplicado ? "Aplicar de novo" : "Aplicar na faixa"}</button></div>` : ""}` :
+    `<div class="up" style="margin-top:6px"><button type="button" class="btn" data-pedcopia="${esc(p.id)}">Copiar mensagem com o link</button></div>`}</div>`; }).join("") +
+    (S.canEdit ? `<div class="up"><button type="button" class="btn pri" id="pedEnviar">Pedir dados ao produtor</button><button type="button" class="btn" id="oneCopia">Copiar dados para a ONErpm</button><span id="pedMsg" style="color:var(--mut);font-size:14px"></span></div>` : "");
+}
+async function aplicaPedido(p) {
+  const f = S.faixas.find(x => x.id === p.faixa); if (!f) return toast("A faixa deste pedido não existe mais.");
+  const r = p.resposta || {}, up = { meta: r };
+  if ((r.titulo || "").trim()) up.titulo = r.titulo.trim();
+  if ((r.interprete || "").trim()) up.artista = r.interprete.trim() + ((r.participacao || "").trim() ? " feat. " + r.participacao.trim() : "");
+  if ((r.compositores || "").trim()) up.compositor = r.compositores.trim().split(/\n+/).map(x => x.trim()).filter(Boolean).join(", ");
+  if ((r.letra || "").trim()) up.letra = r.letra.trim();
+  if ((r.isrc || "").trim()) up.isrc = r.isrc.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const fi = fichaDe(r); if (fi) up.ficha = fi;
+  const novos = (p.arquivos || []).filter(a => !(f.arquivos || []).some(x => x.url === a.url));
+  if (novos.length) up.arquivos = [...(f.arquivos || []), ...novos.map(a => ({ nome: a.nome, tipo: "master", path: a.path, url: a.url, tam: a.tam || 0 }))];
+  await updateDoc(doc(fs, "faixas", f.id), up);
+  await updateDoc(doc(fs, "pedidos", p.id), { aplicado: true, visto: true });
+  pubVitrine(f.id, { ...f, ...up });
+  logAuto("Dados do produtor aplicados na faixa " + (up.titulo || f.titulo) + ".");
+  toast("Dados aplicados na faixa."); const nf2 = S.faixas.find(x => x.id === f.id); if (nf2 && editId === f.id) openSheet({ ...nf2, ...up });
+}
+function textoONErpm(f) {
+  const r = f.meta || {};
+  const L = [["Título", f.titulo + (r.versao ? " (" + r.versao + ")" : "")], ["Intérprete principal", r.interprete || f.artista], ["Participações", r.participacao], ["Gravadora", "Associação Evangelizar"],
+    ["Compositores", (r.compositores || f.compositor || "").split(/\n+/).join(", ")], ["Editora", r.editora], ["ISRC", f.isrc], ["Data de lançamento", f.data ? fmt(f.data) : ""], ["Idioma", r.idioma],
+    ["Ano de gravação", r.ano], ["Produção musical", r.produtor], ["Arranjo", r.arranjo], ["Gravação", r.gravacao], ["Mixagem", r.mixagem], ["Masterização", r.master], ["Estúdio", r.estudio]];
+  return L.filter(x => (x[1] || "").toString().trim()).map(([k, v]) => k + ": " + v).join("\n") + ((r.musicos || "").trim() ? "\n\nMúsicos:\n" + r.musicos.trim() : "") + ((f.letra || "").trim() ? "\n\nLetra:\n" + f.letra.trim() : "");
+}
+document.addEventListener("click", async e => {
+  if (e.target.id === "pedEnviar" && S.canEdit && editId) {
+    const f = S.faixas.find(x => x.id === editId); if (!f) return;
+    try { const { tok, copiou } = await novoPedido(f); $("pedMsg").textContent = copiou ? "Link criado e mensagem copiada. Cole no WhatsApp ou no e-mail do produtor." : "Link criado: " + linkPed(tok); } catch (x) { $("pedMsg").textContent = "Não deu certo: " + x.code; }
+    return;
+  }
+  if (e.target.id === "oneCopia" && editId) { const f = S.faixas.find(x => x.id === editId); if (!f) return; try { await navigator.clipboard.writeText(textoONErpm(f)); toast("Dados copiados no formato para a ONErpm."); } catch (x) { toast("Não consegui copiar."); } return; }
+  const c = e.target.closest("[data-pedcopia]"); if (c) { const p = S.pedidos.find(x => x.id === c.dataset.pedcopia); if (p) { try { await navigator.clipboard.writeText(msgPed(p)); toast("Mensagem com o link copiada."); } catch (x) { toast(linkPed(p.id)); } } return; }
+  const a = e.target.closest("[data-pedapl]"); if (a && S.canEdit) { const p = S.pedidos.find(x => x.id === a.dataset.pedapl); if (p) { a.disabled = true; try { await aplicaPedido(p); } catch (x) { toast("Não deu certo: " + (x.code || x.message)); } a.disabled = false; } }
+});
+document.addEventListener("submit", async e => {
+  if (e.target.id !== "pedNovo") return; e.preventDefault(); if (!S.canEdit) return;
+  const titulo = $("pedTit").value.trim(); if (!titulo) return toast("Escreva o nome da música.");
+  const id = nid(); const f = { titulo, projeto: "", frente: S.fr || "", artista: "", compositor: "", tipo: "A confirmar", etapa: 4, direitos: 0, data: "", notas: "Faixa criada para pedir os dados ao produtor.", letra: "", temas: [], arquivos: [], videos: [], ficha: "", isrc: "", link: "", drive: "", vitrine: false, plays: null, playsData: "", criado: Date.now() };
+  try { await setDoc(doc(fs, "faixas", id), f); logAuto("Nova faixa: " + titulo); const { tok, copiou } = await novoPedido({ ...f, id });
+    toast(copiou ? "Faixa criada e mensagem com o link copiada. Cole no WhatsApp do produtor." : "Faixa criada. Link: " + linkPed(tok)); $("pedTit").value = ""; } catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
+});
+const pedAvisados = new Set();
+function processaPedidos() {
+  if (!S.canEdit) return;
+  for (const p of S.pedidos) if (p.status === "respondido" && !p.logado && !pedAvisados.has(p.id)) {
+    pedAvisados.add(p.id); const t = ((p.resposta || {}).nomeResp || "O produtor") + " preencheu os dados de " + p.titulo + ".";
+    toast(t); logAuto(t); updateDoc(doc(fs, "pedidos", p.id), { logado: true }).catch(() => {});
+  }
+}
+
+// Página do produtor (abre pelo link, sem conta)
+async function modoDados() {
+  document.body.classList.add("out", "apvmode"); const main = $("main"); main.innerHTML = `<p class="empty">Abrindo…</p>`;
+  let p; try { const d = await getDoc(doc(fs, "pedidos", TOKD)); if (!d.exists()) throw 0; p = d.data(); }
+  catch (x) { main.innerHTML = `<div class="gate"><h2>Link não encontrado</h2><p>Este link não existe ou foi apagado. Fale com a Janaine.</p></div>`; return; }
+  if (p.status !== "enviado") { main.innerHTML = `<div class="rel"><div class="rel-cab"><img src="logo.png" alt="Músicas que Evangelizam"><div><div class="rel-t">Dados da faixa</div><div>${esc(p.titulo)}</div></div></div><div class="note" style="margin-top:14px"><b>Obrigada!</b> Os dados desta faixa já foram enviados. Se precisar corrigir algo, fale com a Janaine.</div></div>`; return; }
+  const pre = p.pre || {}; let arquivos = (p.arquivos || []).slice();
+  main.innerHTML = `<div class="rel"><div class="rel-cab"><img src="logo.png" alt="Músicas que Evangelizam"><div><div class="rel-t">Dados da faixa</div><div>${esc(p.titulo)}</div></div></div>
+  <p style="margin:14px 0">Estes dados vão para o cadastro da música nas plataformas digitais. Confira o que já está preenchido e complete o resto. Os campos com * são obrigatórios.</p>
+  <form id="dForm">${CAMPOS.map(([k, t, area, obr]) => `<div class="f"><label for="c_${k}">${esc(t)}${obr ? " *" : ""}</label>${area ? `<textarea id="c_${k}" ${k === "letra" ? 'class="letra"' : ""}>${esc(pre[k] || "")}</textarea>` : `<input id="c_${k}" value="${esc(pre[k] || "")}">`}</div>`).join("")}
+  <div class="f"><label>Master (WAV) e outros áudios, se tiver</label><div class="up"><label class="btn">Escolher arquivo<input type="file" id="dUp" accept="audio/*,.wav,.aif,.aiff,.mp3" hidden></label><span id="dUpMsg" style="color:var(--mut);font-size:14px"></span></div><div id="dArqs"></div></div>
+  <div class="f"><label for="c_nomeResp">Seu nome *</label><input id="c_nomeResp" autocomplete="name"></div>
+  <p class="err" id="dErr"></p><div class="acts"><button class="btn pri">Enviar dados</button></div></form>
+  <div class="rel-pe">Selo Músicas que Evangelizam · TV Evangelizar</div></div>`;
+  const listaArq = () => { $("dArqs").innerHTML = arquivos.map(a => `<p style="margin:4px 0;font-size:14px">${esc(a.nome)} enviado</p>`).join(""); }; listaArq();
+  $("dUp").addEventListener("change", ev => {
+    const file = ev.target.files[0]; if (!file) return; const msg = $("dUpMsg");
+    const path = "pedidos/" + TOKD + "/" + Date.now() + "-" + file.name.replace(/[^\w.\-]+/g, "_");
+    const task = uploadBytesResumable(sref(st, path), file, { contentType: file.type || "audio/wav" });
+    task.on("state_changed", s => { msg.textContent = "Enviando… " + Math.round(s.bytesTransferred / s.totalBytes * 100) + "%"; },
+      err => { msg.textContent = "Não consegui enviar o arquivo (" + err.code + "). Tente de novo ou mande pelo WhatsApp."; },
+      async () => { const url = await getDownloadURL(task.snapshot.ref); arquivos.push({ nome: file.name, path, url, tam: file.size });
+        try { await updateDoc(doc(fs, "pedidos", TOKD), { arquivos }); msg.textContent = "Arquivo enviado."; } catch (x) { msg.textContent = "O arquivo subiu, mas não consegui registrar. Avise a Janaine."; } listaArq(); });
+  });
+  $("dForm").addEventListener("submit", async ev => {
+    ev.preventDefault(); const r = {}; for (const [k] of CAMPOS) r[k] = ($("c_" + k).value || "").trim().slice(0, 8000); r.nomeResp = $("c_nomeResp").value.trim().slice(0, 120);
+    const falta = CAMPOS.filter(([k, , , obr]) => obr && !r[k]).map(([, t]) => t.split(/[:(]/)[0].trim());
+    if (!r.nomeResp) falta.push("Seu nome");
+    if (falta.length) { $("dErr").textContent = "Falta preencher: " + falta.join(", ") + "."; return; }
+    try { await updateDoc(doc(fs, "pedidos", TOKD), { status: "respondido", resposta: r, respondidoEm: Date.now(), arquivos }); }
+    catch (x) { $("dErr").textContent = "Não consegui enviar. Tente de novo em instantes."; return; }
+    const txt = `Olá, Janaine! Aqui é ${r.nomeResp}. Preenchi os dados da faixa "${r.titulo}" no app do selo.`;
+    main.innerHTML = `<div class="gate"><h2>Dados enviados</h2><p>Obrigada, ${esc(r.nomeResp)}! A Janaine já recebeu tudo no app.</p><div class="acts"><a class="btn pri" style="text-decoration:none;display:inline-flex;align-items:center" href="https://wa.me/${WHATS}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Avisar a Janaine no WhatsApp</a></div></div>`;
+    scrollTo(0, 0);
+  });
+}
