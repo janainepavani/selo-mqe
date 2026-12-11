@@ -18,7 +18,7 @@ service firebase.storage {
       allow read: if isTeam();
       allow create: if firestore.get(/databases/(default)/documents/pedidos/$(tok)).data.status == 'enviado'
         && request.resource.size < 900 * 1024 * 1024
-        && request.resource.contentType.matches('(audio|image)/.*');
+        && request.resource.contentType.matches('(audio|image|video)/.*');
     }
 
     match /faixas/{id}/{tipo}/{file} {

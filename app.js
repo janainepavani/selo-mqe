@@ -416,7 +416,7 @@ onAuthStateChanged(auth, u => { if (TOK || TOKD) return; if (u) entrar(u); else 
 
 
 // ---------- Áudios, Drive e temas da faixa ----------
-const TIPO = { ouvir: "Para ouvir", master: "Master", outro: "Outro", capa: "Capa" };
+const TIPO = { ouvir: "Para ouvir", master: "Master", outro: "Outro", capa: "Capa", canvas: "Canvas" };
 function setDrive() { const v = $("fDrive").value.trim(), a = $("fDriveA"); a.hidden = !/^https:\/\//.test(v); if (!a.hidden) a.href = v; }
 $("fDrive").addEventListener("input", setDrive);
 function renderTemas() {
@@ -435,7 +435,7 @@ $("fTemas").addEventListener("keydown", e => { if (e.target.id === "novoTema" &&
 const tam = b => b > 1e6 ? (b / 1e6).toFixed(1).replace(".", ",") + " MB" : Math.round(b / 1e3) + " KB";
 function renderArq(f) {
   const L = f?.arquivos || [];
-  const lista = L.map((a, i) => `<div class="au"><div class="h"><span><b>${esc(TIPO[a.tipo] || "Áudio")}</b> · ${esc(a.nome)}${a.tam ? " · " + tam(a.tam) : ""}</span>${S.canEdit ? `<span><button type="button" class="btn" data-baixar="${i}" style="min-height:36px;padding:4px 12px">Baixar</button>${a.tipo === "capa" ? "" : `<button type="button" class="btn" data-tr="${i}" style="min-height:36px;padding:4px 12px">Transcrever</button>`}<button type="button" class="x" data-rmarq="${i}" aria-label="Remover ${esc(a.nome)}">✕</button></span>` : ""}</div>${a.tipo === "capa" ? `<img class="capa" alt="Capa" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}">` : `<audio controls ${S.canEdit ? "" : 'controlsList="nodownload" oncontextmenu="return false"'} preload="none" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}"></audio>`}</div>`).join("");
+  const lista = L.map((a, i) => `<div class="au"><div class="h"><span><b>${esc(TIPO[a.tipo] || "Áudio")}</b> · ${esc(a.nome)}${a.tam ? " · " + tam(a.tam) : ""}</span>${S.canEdit ? `<span><button type="button" class="btn" data-baixar="${i}" style="min-height:36px;padding:4px 12px">Baixar</button>${a.tipo === "capa" || a.tipo === "canvas" ? "" : `<button type="button" class="btn" data-tr="${i}" style="min-height:36px;padding:4px 12px">Transcrever</button>`}<button type="button" class="x" data-rmarq="${i}" aria-label="Remover ${esc(a.nome)}">✕</button></span>` : ""}</div>${a.tipo === "capa" ? `<img class="capa" alt="Capa" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}">` : a.tipo === "canvas" ? `<video class="capa" controls muted loop playsinline preload="metadata" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}"></video>` : `<audio controls ${S.canEdit ? "" : 'controlsList="nodownload" oncontextmenu="return false"'} preload="none" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}"></audio>`}</div>`).join("");
   const up = !S.canEdit ? "" : f ? `<div class="up"><select id="upTipo" aria-label="Tipo do áudio"><option value="ouvir">Para ouvir (MP3)</option><option value="master">Master (WAV)</option><option value="outro">Outro</option><option value="capa">Capa (imagem)</option></select><label class="btn">Enviar arquivo<input type="file" id="upFile" accept="audio/*,image/*,.wav,.mp3,.m4a,.aif,.aiff,.jpg,.jpeg,.png" hidden></label><span id="upMsg" style="color:var(--mut);font-size:14px"></span></div>` : `<p style="color:var(--mut);margin:0;font-size:14px">Salve a faixa primeiro para enviar áudios.</p>`;
   $("arq").innerHTML = (lista || (S.canEdit ? "" : `<p style="color:var(--mut);margin:0;font-size:14px">Nenhum áudio ainda.</p>`)) + up;
 }
@@ -1062,7 +1062,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "11/12 19h15";
+const VERSAO = "11/12 19h25";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1167,10 +1167,10 @@ const CAMPOS = [
   ["musicos", "Músicos: instrumento e nome, um por linha (ex.: Piano: Fulano de Tal)", 1, 1], ["gravacao", "Engenharia de gravação", 0], ["mixagem", "Mixagem", 0],
   ["master", "Masterização", 0], ["estudio", "Estúdio e cidade da gravação", 0], ["ano", "Ano da gravação", 0], ["idioma", "Idioma da letra", 0],
   ["isrc", "ISRC, se já tiver", 0], ["dataLanc", "Data de lançamento do single", 0], ["album", "Álbum", 0], ["letra", "Letra completa", 1],
-  ["pitch", "Pitching: conte a história da música, como nasceu, o que ela diz e para quem ela fala (vai para as playlists editoriais)", 1], ["obs", "Observações", 1]];
+  ["pitch", "Pitching: conte a história da música, como nasceu, o que ela diz e para quem ela fala (vai para as playlists editoriais)", 1], ["videos", "Links dos vídeos: clipe, lyric video, ao vivo, bastidores. Um por linha, com o que é antes (ex.: Clipe: https://youtu.be/...)", 1], ["obs", "Observações", 1]];
 const pedDe = id => S.pedidos.filter(p => p.faixa === id).sort((a, b) => (b.criadoEm || 0) - (a.criadoEm || 0));
 const linkPed = t => location.origin + location.pathname + "?dados=" + t;
-const msgPed = p => `Olá! Para o lançamento de "${p.titulo}" pelo selo Músicas que Evangelizam, preciso dos dados da faixa: compositores, músicos, ficha técnica e letra. Por favor, preencha aqui e, se puder, envie a master pelo mesmo link:\n${linkPed(p.id)}`;
+const msgPed = p => `Olá! Para o lançamento de "${p.titulo}" pelo selo Músicas que Evangelizam, preciso dos dados da faixa: compositores, músicos, ficha técnica, letra e os links dos vídeos. Por favor, preencha aqui e, se puder, envie a master, a capa e o Canvas pelo mesmo link:\n${linkPed(p.id)}`;
 function fichaDe(r) {
   const L = [["Produção musical", r.produtor], ["Arranjo", r.arranjo], ["Gravação", r.gravacao], ["Mixagem", r.mixagem], ["Masterização", r.master], ["Estúdio", r.estudio], ["Ano da gravação", r.ano]].filter(x => (x[1] || "").trim()).map(([k, v]) => k + ": " + v.trim());
   return [(r.musicos || "").trim() ? "Músicos:\n" + r.musicos.trim() : "", L.join("\n")].filter(Boolean).join("\n");
@@ -1196,6 +1196,14 @@ function renderPed(f) {
     `<div class="up" style="margin-top:6px"><button type="button" class="btn" data-pedcopia="${esc(p.id)}">Copiar mensagem com o link</button></div>`}</div>`; }).join("") +
     (S.canEdit ? `<div class="up"><button type="button" class="btn pri" id="pedEnviar">Pedir dados ao produtor</button><button type="button" class="btn" id="oneLista">Copiar dado por dado para a ONErpm</button><button type="button" class="btn" id="oneCopia">Copiar tudo de uma vez</button><button type="button" class="btn" data-zip="faixa">Baixar tudo (zip)</button>${(S.faixas.find(x => x.id === editId) || {}).projeto ? `<button type="button" class="btn" data-zip="album">Baixar o álbum inteiro (zip)</button>` : ""}<span id="pedMsg" style="color:var(--mut);font-size:14px"></span></div><div id="oneBox" hidden></div>` : "");
 }
+function vidsDe(txt, arqs, velhos = []) {
+  const tipoDe = t => /lyric/i.test(t) ? "Lyric video" : /vivo|tv|programa/i.test(t) ? "Ao vivo / programa de TV" : /est[uú]dio|session|sess/i.test(t) ? "Sessão de estúdio" : /corte|reels?|redes|tiktok|short/i.test(t) ? "Corte para redes" : /canvas/i.test(t) ? "Canvas (Spotify)" : "Clipe oficial";
+  const V = velhos.slice(), tem = u => V.some(v => v.yt === u || v.onde === u);
+  for (const l of String(txt || "").split(/\n+/)) { const m = l.match(/https:\/\/\S+/); if (!m || tem(m[0])) continue; const rot = l.replace(m[0], "");
+    V.push({ tipo: tipoDe(rot + " " + m[0]), yt: /youtu\.?be/.test(m[0]) ? m[0] : "", onde: /youtu\.?be/.test(m[0]) ? "" : m[0], pub: false, cid: false, spot: false }); }
+  for (const a of arqs.filter(a => a.tipo === "canvas")) if (!V.some(v => v.tipo === "Canvas (Spotify)" && v.onde === "Arquivo no app: " + a.nome)) V.push({ tipo: "Canvas (Spotify)", yt: "", onde: "Arquivo no app: " + a.nome, pub: false, cid: false, spot: true });
+  return V;
+}
 async function aplicaAlbum(p) {
   const r = p.resposta || {}, base = { ...r }; delete base.faixas; delete base.nomeResp;
   let n = 0;
@@ -1206,11 +1214,12 @@ async function aplicaAlbum(p) {
     const ex = S.faixas.find(f => chave(f.titulo) === chave(t.titulo) && (!f.projeto || norm(f.projeto) === norm(r.album))) || S.faixas.find(f => chave(f.titulo) === chave(t.titulo));
     const daFaixa = a => t.uid && a.uid ? a.uid === t.uid : a.faixaN === i + 1;
     const capaSgl = (p.arquivos || []).filter(a => a.tipo === "capa" && daFaixa(a)), capaAlb = (p.arquivos || []).filter(a => a.tipo === "capa" && !a.faixaN);
-    const arqs = [...(p.arquivos || []).filter(a => a.tipo !== "capa" && daFaixa(a)), ...(capaSgl.length ? capaSgl : capaAlb)].map(a => ({ nome: a.nome, tipo: a.tipo === "capa" ? "capa" : "master", path: a.path, url: a.url, tam: a.tam || 0 }));
+    const arqs = [...(p.arquivos || []).filter(a => a.tipo !== "capa" && daFaixa(a)), ...(capaSgl.length ? capaSgl : capaAlb)].map(a => ({ nome: a.nome, tipo: ["capa", "canvas"].includes(a.tipo) ? a.tipo : "master", path: a.path, url: a.url, tam: a.tam || 0 }));
     const data = (t.single === "sim" && t.dataLanc) ? t.dataLanc : (r.albumData || "");
     const up = { meta, titulo: t.titulo.trim(), projeto: r.album, artista: (r.interprete || "") + ((t.participacao || "").trim() ? (t.partTipo === "collab" ? ", " : " feat. ") + t.participacao.trim() : ""),
       compositor: (t.compositores || "").split(/\n+/).map(x => x.trim()).filter(Boolean).join(", "), ficha: fichaDe(meta), pitch: t.pitch || "", ...(data ? { data } : {}) };
     if ((t.letra || "").trim()) up.letra = t.letra.trim(); if ((t.isrc || "").trim()) up.isrc = t.isrc.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    up.videos = vidsDe(t.videos, arqs, ex ? ex.videos || [] : []);
     if (ex) { const novos = arqs.filter(a => !(ex.arquivos || []).some(x => x.url === a.url)); if (novos.length) up.arquivos = [...(ex.arquivos || []), ...novos]; await updateDoc(doc(fs, "faixas", ex.id), up); pubVitrine(ex.id, { ...ex, ...up }); }
     else { const id = nid(), f = { frente: S.fr || "", tipo: t.single === "sim" ? "Single" : "Faixa de álbum", etapa: 4, direitos: 0, data: "", notas: "Faixa do álbum " + r.album + ".", temas: [], videos: [], link: "", drive: "", vitrine: false, plays: null, playsData: "", criado: Date.now(), letra: "", isrc: "", arquivos: arqs, ...up };
       await setDoc(doc(fs, "faixas", id), f); }
@@ -1234,7 +1243,8 @@ async function aplicaPedido(p) {
   if ((r.album || "").trim() && !f.projeto) up.projeto = r.album.trim();
   if (r.dataLanc) up.data = r.dataLanc;
   const novos = (p.arquivos || []).filter(a => !(f.arquivos || []).some(x => x.url === a.url));
-  if (novos.length) up.arquivos = [...(f.arquivos || []), ...novos.map(a => ({ nome: a.nome, tipo: a.tipo === "capa" ? "capa" : "master", path: a.path, url: a.url, tam: a.tam || 0 }))];
+  if (novos.length) up.arquivos = [...(f.arquivos || []), ...novos.map(a => ({ nome: a.nome, tipo: ["capa", "canvas"].includes(a.tipo) ? a.tipo : "master", path: a.path, url: a.url, tam: a.tam || 0 }))];
+  up.videos = vidsDe(r.videos, p.arquivos || [], f.videos || []);
   await updateDoc(doc(fs, "faixas", f.id), up);
   await updateDoc(doc(fs, "pedidos", p.id), { aplicado: true, visto: true });
   pubVitrine(f.id, { ...f, ...up });
@@ -1275,7 +1285,7 @@ document.addEventListener("submit", async e => {
     const p = { tipo: "album", faixa: "", titulo, pre: { album: titulo, idioma: "Português", faixas: ja.sort((a, b) => (+(a.meta || {}).faixaNum || 99) - (+(b.meta || {}).faixaNum || 99)).map(f => ({ titulo: f.titulo, compositores: (f.compositor || "").split(/\s*,\s*/).join("\n"), letra: f.letra || "", isrc: f.isrc || "", faixaNum: (f.meta || {}).faixaNum || "", single: (f.meta || {}).single || "", oculta: (f.meta || {}).oculta || "", dataLanc: (f.meta || {}).single === "sim" ? f.data || "" : "", pitch: f.pitch || "" })) },
       status: "enviado", arquivos: [], criadoEm: Date.now(), criadoPor: (auth.currentUser?.email || "").toLowerCase(), visto: false, logado: false, aplicado: false };
     try { await setDoc(doc(fs, "pedidos", tok), p); logAuto("Dados do álbum pedidos ao produtor: " + titulo + ".");
-      const msg = `Olá! Para o lançamento do álbum "${titulo}" pelo selo Músicas que Evangelizam, preciso dos dados de todas as músicas: compositores, músicos, ficha técnica, letras e pitching. Por favor, preencha aqui e envie as masters pelo mesmo link:\n${linkPed(tok)}`;
+      const msg = `Olá! Para o lançamento do álbum "${titulo}" pelo selo Músicas que Evangelizam, preciso dos dados de todas as músicas: compositores, músicos, ficha técnica, letras, pitching e os links dos vídeos. Por favor, preencha aqui e envie as masters, as capas e os Canvas pelo mesmo link:\n${linkPed(tok)}`;
       try { await navigator.clipboard.writeText(msg); toast("Pedido do álbum criado e mensagem copiada. Cole no WhatsApp do produtor."); } catch (x) { toast("Pedido criado. Link: " + linkPed(tok)); } $("pedTit").value = ""; } catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
     return;
   }
@@ -1303,13 +1313,13 @@ async function modoDados() {
   const pre = p.pre || {}; let arquivos = (p.arquivos || []).slice();
   main.innerHTML = `<div class="rel">${cab}
   <p style="margin:14px 0">Estes dados vão para o cadastro ${alb ? "das músicas" : "da música"} nas plataformas digitais. Confira o que já está preenchido e complete o que você tiver. Nada é obrigatório: o que faltar, a gente completa junto.</p>
-  <form id="dForm">${alb ? albumFormHTML(pre) : formDadosHTML(pre) + upHTML("capa", "Capa do single (JPG ou PNG, 3000 x 3000)") + upHTML("master", "Master (WAV) e outros áudios, se tiver")}
+  <form id="dForm">${alb ? albumFormHTML(pre) : formDadosHTML(pre) + upHTML("capa", "Capa do single (JPG ou PNG, 3000 x 3000)") + upHTML("canvas", "Canvas do Spotify (vídeo vertical curto, de 3 a 8 segundos, sem som)") + upHTML("master", "Master (WAV) e outros áudios, se tiver")}
   <div class="f"><label for="c_nomeResp">Seu nome *</label><input id="c_nomeResp" autocomplete="name"></div>
   <p class="err" id="dErr"></p><div class="acts"><button class="btn pri">Enviar dados</button></div></form>
   <div class="rel-pe">Selo Músicas que Evangelizam · TV Evangelizar</div></div>`;
   const sobe = (file, faixaN, msg, depois, tipo, uid) => {
     const path = "pedidos/" + TOKD + "/" + Date.now() + "-" + file.name.replace(/[^\w.\-]+/g, "_");
-    const task = uploadBytesResumable(sref(st, path), file, { contentType: file.type || (tipo === "capa" ? "image/jpeg" : "audio/wav") });
+    const task = uploadBytesResumable(sref(st, path), file, { contentType: file.type || (tipo === "capa" ? "image/jpeg" : tipo === "canvas" ? "video/mp4" : "audio/wav") });
     task.on("state_changed", s => { msg.textContent = "Enviando… " + Math.round(s.bytesTransferred / s.totalBytes * 100) + "%"; },
       err => { msg.textContent = "Não consegui enviar o arquivo (" + err.code + "). Tente de novo ou mande pelo WhatsApp."; },
       async () => { const url = await getDownloadURL(task.snapshot.ref); arquivos.push({ nome: file.name, path, url, tam: file.size, tipo, ...(faixaN ? { faixaN } : {}), ...(uid ? { uid } : {}) });
@@ -1318,6 +1328,7 @@ async function modoDados() {
   main.addEventListener("change", ev => { if (!ev.target.matches("[data-up]")) return; const file = ev.target.files[0]; if (!file) return;
     const tipo = ev.target.dataset.up, b = ev.target.closest(".trk"), msg = ev.target.closest(".f").querySelector(".upmsg");
     if (tipo === "capa" && !/^image\//.test(file.type)) { msg.textContent = "A capa precisa ser uma imagem JPG ou PNG."; return; }
+    if (tipo === "canvas" && !/^video\//.test(file.type)) { msg.textContent = "O Canvas precisa ser um vídeo MP4 ou MOV."; return; }
     sobe(file, b ? +b.dataset.n : 0, msg, null, tipo, b ? b.dataset.uid : ""); });
   $("dForm").addEventListener("submit", async ev => {
     ev.preventDefault(); const r = alb ? lerAlbum() : lerFormDados(); r.nomeResp = $("c_nomeResp").value.trim().slice(0, 120);
@@ -1357,7 +1368,7 @@ function partHTML(pre, sfx = "") {
     <input data-k="participacao" class="partnome" value="${esc(pre.participacao || "")}" placeholder="Nome do artista convidado" style="margin-top:6px"${tipo ? "" : " hidden"}>
     <p class="dica">No feat., o convidado aparece como participação, ao lado do título. Na collab, a música aparece no perfil dos dois artistas como principais.</p></div>`;
 }
-const upHTML = (tipo, rot) => `<div class="f"><label>${rot}</label><div class="up"><label class="btn">Escolher arquivo<input type="file" data-up="${tipo}" accept="${tipo === "capa" ? "image/jpeg,image/png" : "audio/*,.wav,.aif,.aiff,.mp3"}" hidden></label><span class="upmsg" style="color:var(--mut);font-size:14px"></span></div></div>`;
+const upHTML = (tipo, rot) => `<div class="f"><label>${rot}</label><div class="up"><label class="btn">Escolher arquivo<input type="file" data-up="${tipo}" accept="${tipo === "capa" ? "image/jpeg,image/png" : tipo === "canvas" ? "video/mp4,video/quicktime,.mp4,.mov" : "audio/*,.wav,.aif,.aiff,.mp3"}" hidden></label><span class="upmsg" style="color:var(--mut);font-size:14px"></span></div></div>`;
 const dataHTML = (k, t, v, dica) => `<div class="f"><label>${esc(t)}</label><input type="date" data-k="${k}" value="${esc(v || "")}">${dica ? `<p class="dica">${dica}</p>` : ""}</div>`;
 const chkHTML = (k, t, v, cls = "") => `<label class="chk ${cls}"><input type="checkbox" data-k="${k}"${v === "sim" ? " checked" : ""}> ${t}</label>`;
 function albSitHTML(pre) {
@@ -1376,7 +1387,7 @@ function lerFormDados() { const f = $("dForm"); const r = {}; f.querySelectorAll
 const ALB_TOPO = [["album", "Nome do álbum ou EP", 0, 1], ["interprete", "Intérprete principal", 0, 1], ["ano", "Ano da gravação", 0], ["idioma", "Idioma", 0], ["produtor", "Produção musical", 0, 1], ["arranjo", "Arranjo", 0],
   ["gravacao", "Engenharia de gravação", 0], ["mixagem", "Mixagem", 0], ["master", "Masterização", 0], ["estudio", "Estúdio e cidade da gravação", 0], ["editora", "Editora das composições, se for a mesma para todas", 0]];
 const ALB_FAIXA = [["titulo", "Título da música", 0, 1], ["versao", "Versão, se houver", 0], ["compositores", "Compositores: nome completo, um por linha (com a divisão em % se houver)", 1, 1], ["editora", "Editora, se for diferente", 0],
-  ["musicosExtra", "Músicos diferentes ou a mais nesta faixa (ex.: Violino: Fulano)", 1], ["isrc", "ISRC, se já tiver", 0], ["faixaNum", "Número da faixa no álbum", 0], ["letra", "Letra completa", 1], ["pitch", "Pitching desta música (a história dela)", 1], ["obs", "Observações", 1]];
+  ["musicosExtra", "Músicos diferentes ou a mais nesta faixa (ex.: Violino: Fulano)", 1], ["isrc", "ISRC, se já tiver", 0], ["faixaNum", "Número da faixa no álbum", 0], ["letra", "Letra completa", 1], ["pitch", "Pitching desta música (a história dela)", 1], ["videos", "Links dos vídeos: clipe, lyric video, ao vivo, bastidores. Um por linha, com o que é antes (ex.: Clipe: https://youtu.be/...)", 1], ["obs", "Observações", 1]];
 function trkHTML(n, t = {}) {
   const uid = t.uid || Math.random().toString(36).slice(2, 9);
   return `<div class="trk au" data-n="${n}" data-uid="${uid}"><input type="hidden" data-k="uid" value="${uid}"><div class="h"><b>Música ${n}</b><button type="button" class="x" data-trkrm aria-label="Tirar a música ${n}">✕</button></div>
@@ -1384,7 +1395,7 @@ function trkHTML(n, t = {}) {
     <div class="f opc">${chkHTML("single", "Sai como single antes do álbum", t.single, "sgl")}
       <div class="sglcampos"${t.single === "sim" ? "" : " hidden"}>${dataHTML("dataLanc", "Data de lançamento do single", t.dataLanc, "Deixe em branco se ainda não tem.")}${upHTML("capa", "Capa do single")}</div>
       ${chkHTML("oculta", "Faixa oculta (não aparece na lista do álbum)", t.oculta)}</div>
-    ${upHTML("master", "Master desta música")}</div>`;
+    ${upHTML("canvas", "Canvas do Spotify desta música (vídeo vertical curto)")}${upHTML("master", "Master desta música")}</div>`;
 }
 function albumFormHTML(pre) {
   const tr = (pre.faixas && pre.faixas.length) ? pre.faixas : [{}];
