@@ -283,6 +283,7 @@ function equipe() {
     return `<div class="pd"><div style="flex:1">${quem(u)}${esc(a.id)}${u?.org ? " · " + esc(u.org) : ""}</div><div style="color:var(--mut);font-size:13px">${u ? (tsMs(u.lastSeen) ? "último acesso em " + fmt(isoD(new Date(tsMs(u.lastSeen)))) : "ainda não entrou depois de liberado") : "ainda não criou a conta"}</div></div>${a.id === ADMIN_EMAIL ? `<span class="pill">Administradora</span>` : `<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${sel(a.id, a.role)}<button class="btn" style="color:#b0263b;min-height:36px" data-a="retirar" data-em="${esc(a.id)}" data-uid="${esc(u?.id || "")}">Retirar acesso</button></div>`}</div>`; }).join("") +
   (fora.length ? `<details class="grp"><summary style="cursor:pointer;color:var(--mut);font-weight:600;padding:14px 0">Acessos retirados ou recusados (${fora.length})</summary>${fora.map(u => `<div class="pd"><div style="flex:1">${quem(u)}${esc(u.email)}${u.org ? " · " + esc(u.org) : ""}</div><div class="acts">${lib(u)}</div></div></div>`).join("")}</details>` : "") +
   `<p style="color:var(--mut);margin:10px 0">Editora: vê e muda tudo. Equipe, só leitura: vê tudo, sem mudar. ONErpm: vê só o catálogo, os próximos lançamentos marcados e os números, e ouve só os áudios "Para ouvir", nunca a master.</p><div class="acts"><button class="btn" data-sync>Atualizar o catálogo da ONErpm</button></div>` +
+  `<p style="color:var(--mut);font-size:13px">Versão do app: ${VERSAO}</p>` +
   `<h2 class="frh">Liberar antes do cadastro</h2><p style="color:var(--mut);margin:8px 0">Cole um ou mais e-mails. Quando a pessoa criar a conta com esse e-mail, entra direto.</p>
   <form class="bar" id="eqform"><textarea id="eqEm" rows="2" placeholder="email@exemplo.com, outro@exemplo.com" aria-label="E-mails" style="flex:1 1 100%;min-height:60px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px"></textarea><select id="eqR" aria-label="Acesso"><option value="editor">Editora</option><option value="leitor" selected>Equipe, só leitura</option><option value="parceiro">ONErpm: catálogo e números</option></select><button class="btn pri">Adicionar</button></form>` +
   temasEquipe();
@@ -717,7 +718,7 @@ function streamsBox() {
       for (const [k, f] of Object.entries(x.faixas || {})) { const F = T.faixas[k] ??= { ...f, qtd: 0, redes: 0 }; F.qtd += f.qtd || 0; F.redes += f.redes || 0; } }
     m = T;
   }
-  const imp = S.canEdit ? `<div class="up" style="margin-top:8px"><label class="btn">Importar relatório da ONErpm<input type="file" id="oneFile" accept=".xlsx,.xls,.csv" hidden></label><span id="oneMsg" style="color:var(--mut);font-size:14px">No painel da ONErpm, na conta do selo: Accounting, Monthly Reports, formato Detailed.</span></div>` : "";
+  const imp = S.canEdit ? `<div class="up" style="margin-top:8px">${S.streams.length ? `<button class="btn" id="catSt">Levar as faixas dos relatórios para o Catálogo</button>` : ""}<label class="btn">Importar relatório da ONErpm<input type="file" id="oneFile" accept=".xlsx,.xls,.csv" hidden></label><span id="oneMsg" style="color:var(--mut);font-size:14px">No painel da ONErpm, na conta do selo: Accounting, Monthly Reports, formato Detailed.</span></div>` : "";
   if (!m) return `<h2 class="frh">Streams por plataforma (ONErpm)</h2>${imp || `<p class="empty">Nenhum relatório importado ainda.</p>`}`;
   const lojas = Object.entries(m.lojas || {}).sort((a, b) => b[1] - a[1]), max = lojas[0]?.[1] || 1;
   const todasF = Object.values(m.faixas || {}).sort((a, b) => b.qtd - a.qtd);
@@ -1028,3 +1029,11 @@ async function catalogoDoRelatorio(meses, arquivo) {
   if (n) logAuto(n + (n === 1 ? " faixa entrou" : " faixas entraram") + " no Catálogo pelo relatório da ONErpm.");
   return n;
 }
+
+document.addEventListener("click", async e => {
+  if (e.target.id !== "catSt" || !S.canEdit) return; e.target.disabled = true; e.target.textContent = "Conferindo…";
+  try { const n = await catalogoDoRelatorio(S.streams, "relatórios importados"); toast(n ? n + (n === 1 ? " faixa nova entrou" : " faixas novas entraram") + " no Catálogo." : "Todas as faixas dos relatórios já estão no Catálogo."); }
+  catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
+  e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
+});
+const VERSAO = "11/12 13h20";
