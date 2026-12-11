@@ -57,7 +57,7 @@ const db = {
 const ETAPAS=["Origem","Curadoria","Pós-produção","Aprovação","Preparação","Lançado"];
 const DIR=["Pendente","Em liberação","Liberado"];
 const MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
-const S={diario:[],printRes:null,temas:[],tema:"",temasEd:null,canEdit:false,isAdmin:false,users:[],allowed:[],met:"spotify_ouvintes",faixas:[],pend:[],nums:[],frentes:[],fr:"",frEdit:null,etapa:-1,q:"",view:"faixas",ok:false};
+const S={streams:[],diario:[],printRes:null,temas:[],tema:"",temasEd:null,canEdit:false,isAdmin:false,users:[],allowed:[],met:"spotify_ouvintes",faixas:[],pend:[],nums:[],frentes:[],fr:"",frEdit:null,etapa:-1,q:"",view:"faixas",ok:false};
 try{S.fr=localStorage.getItem("selo-frente")||""}catch(e){}
 const FR=()=>S.frentes.slice().sort((a,b)=>(a.ordem??99)-(b.ordem??99)||(a.nome||"").localeCompare(b.nome||"","pt"));
 const frNome=id=>(S.frentes.find(f=>f.id===id)||{}).nome||"Sem frente";
@@ -149,7 +149,7 @@ function numeros(){
     return `<button class="mc${S.met===m.k?" on":""}" data-met="${m.k}"><span class="mn">${esc(m.n)}</span><b>${u?nf(u.v):"–"}</b><span class="md">${u?fmt(u.data):"sem registro"}${d!==null?` · <i class="${d>=0?"up":"dn"}">${d>=0?"+":""}${nf(d)}</i>`:""}</span></button>`};
   const grupos=["Streaming","Instagram","YouTube"].map(g=>`<h2 class="frh">${g}</h2><div class="mg">${METS.filter(m=>m.g===g).map(card).join("")}</div>`).join("");
   const L=recs(S.met);
-  return grupos+`<section class="det"><h2 class="frh">${esc(mNome(S.met))}<span>${L.length} registros</span></h2>`+
+  return grupos+streamsBox()+`<section class="det"><h2 class="frh">${esc(mNome(S.met))}<span>${L.length} registros</span></h2>`+
   `<div class="fig"><svg id="chart" role="img" aria-label="Evolução de ${esc(mNome(S.met))}"></svg></div>`+
   printBox()+`<form class="bar ed" id="nform"><select id="nMet" aria-label="Métrica">${METS.map(m=>`<option value="${m.k}"${m.k===S.met?" selected":""}>${esc(m.n)}</option>`).join("")}</select><input id="nData" type="date" required aria-label="Data" style="flex:0 1 170px" value="${hoje()}"><input id="nOuv" type="number" min="0" placeholder="Valor" required aria-label="Valor" style="flex:0 1 140px"><input id="nNota" placeholder="Nota (ex.: depois do lançamento X)" aria-label="Nota"><button class="btn pri">Registrar</button></form>`+
   `${L.slice().reverse().map(n=>`<div class="pd"><div><div class="t">${nf(n.v)}</div><div style="color:var(--mut);font-size:14px">${esc([fmt(n.data),n.nota].filter(Boolean).join(" · "))}</div></div><button class="x ed" data-nrm="${esc(n.id)}" aria-label="Excluir registro">✕</button></div>`).join("")||'<p class="empty">Nenhum registro desta métrica ainda.</p>'}</section>`;
@@ -180,13 +180,13 @@ function render(){
   $("tabEq").hidden=!S.isAdmin;
   if(!S.ok)return;
   const ae=document.activeElement,keepQ=ae&&ae.id==="q",pos=keepQ?ae.selectionStart:0;
-  $("main").innerHTML=({faixas,calendario,pendencias,numeros,equipe,diario})[S.view]();
+  $("main").innerHTML=({faixas,calendario,pendencias,numeros,equipe,diario,catalogo})[S.view]();
   if(keepQ){const q=$("q");q.focus();q.setSelectionRange(pos,pos)}
   if(S.view==="numeros"){ro.disconnect();ro.observe($("chart"));chart()}
   $("projs").innerHTML=[...new Set(S.faixas.map(f=>f.projeto).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join("");
 }
 
-function route(){const h=location.hash.slice(1);S.view=(["faixas","calendario","pendencias","numeros","diario"].includes(h)||(h==="equipe"&&S.isAdmin))?h:"faixas";render()}
+function route(){const h=location.hash.slice(1);S.view=(["faixas","catalogo","calendario","pendencias","numeros","diario"].includes(h)||(h==="equipe"&&S.isAdmin))?h:"faixas";render()}
 addEventListener("hashchange",route);
 
 function openSheet(f){
@@ -197,7 +197,7 @@ function openSheet(f){
   $("fTitulo").value=f?.titulo||"";$("fProjeto").value=f?.projeto||"";$("fArtista").value=f?.artista||"";
   $("fEtapa").value=f?+f.etapa:(S.etapa>=0?S.etapa:0);$("fDireitos").value=f?+f.direitos||0:0;
   $("fCompositor").value=f?.compositor||"";$("fTipo").value=f?.tipo||"A confirmar";
-  $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";
+  $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";$("fIsrc").value=f?.isrc||"";$("fLink").value=f?.link||"";
   $("fLetra").value=f?.letra||"";$("fDrive").value=f?.drive||"";fTemas=(f?.temas||[]).slice();fTemasOff=[];if($("tmMsg"))$("tmMsg").textContent="";
   setDrive();renderTemas();renderArq(f);renderTr();
   $("fDel").style.display=f?"":"none";$("fDel").textContent="Excluir";
@@ -215,7 +215,7 @@ document.addEventListener("focusout",e=>{if(e.target.id==="frIn")setTimeout(()=>
 $("form").onsubmit=async e=>{
   e.preventDefault();if(!db||!S.canEdit)return;
   const id=editId||nid(),old=S.faixas.find(f=>f.id===id);
-  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),letra:$("fLetra").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now()};
+  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),letra:$("fLetra").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now()};
   close();
   try{await db.doc("faixas/"+id).set(data);if(!old)logAuto("Nova faixa: "+data.titulo+(data.projeto?" ("+data.projeto+")":""));else if(+old.etapa!==data.etapa)logAuto(data.titulo+" passou para "+ETAPAS[data.etapa]+".");else if(+old.direitos!==data.direitos)logAuto(data.titulo+": direitos agora "+DIR[data.direitos].toLowerCase()+".")}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
 };
@@ -360,6 +360,7 @@ async function entrar(user) {
   let got = 0; const ready = () => { if (++got >= 4) S.ok = true; render(); };
   const sub = (col, key) => { let first = true; subs.push(onSnapshot(collection(fs, col), s => { S[key] = s.docs.map(d => ({ id: d.id, ...d.data() })); if (first) { first = false; ready(); } else render(); }, () => { if (first) { first = false; ready(); } })); };
   sub("faixas", "faixas"); sub("pend", "pend"); sub("nums", "nums"); sub("frentes", "frentes");
+  subs.push(onSnapshot(collection(fs, "streams"), s => { S.streams = s.docs.map(d => ({ id: d.id, ...d.data() })); if ((S.view === "numeros" || S.view === "catalogo") && S.ok) render(); }, () => {}));
   subs.push(onSnapshot(collection(fs, "diario"), s => { S.diario = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "diario" && S.ok && !diarioDigitando()) render(); }, () => {}));
   subs.push(onSnapshot(collection(fs, "temas"), s => { S.temas = s.docs.map(d => ({ id: d.id, ...d.data() })); if (!S.temasEd && S.ok) render(); }, () => {}));
   if (S.isAdmin) {
@@ -628,4 +629,100 @@ document.addEventListener("click", async e => {
     if (sel.length) logAuto("Números atualizados pelo print: " + sel.map(r => mNome(r.k) + " " + nf(r.v)).join("; ") + ".");
     S.printRes = null; if (sel[0]) S.met = sel[0].k; toast(sel.length + (sel.length === 1 ? " número registrado." : " números registrados.")); render();
   }
+});
+
+
+// ---------- Catálogo: o que já foi lançado (para repitching de catálogo e temático) ----------
+const chave = t => norm(t).replace(/[^a-z0-9]+/g, " ").trim();
+function streamsDa(f) { // soma dos relatórios da ONErpm importados, por ISRC ou pelo título
+  let n = 0, achou = false;
+  for (const m of S.streams) for (const x of Object.values(m.faixas || {})) {
+    if ((f.isrc && x.isrc === f.isrc) || (!f.isrc && chave(x.titulo) === chave(f.titulo))) { n += x.qtd || 0; achou = true; }
+  }
+  return achou ? n : null;
+}
+function catalogo() {
+  let L = S.faixas.filter(f => +f.etapa === 5);
+  if (S.tema) L = L.filter(f => (f.temas || []).includes(S.tema));
+  const q = norm(S.q); if (q) L = L.filter(f => norm([f.titulo, f.artista, f.compositor, f.letra, ...(f.temas || [])].join(" ")).includes(q));
+  L.sort((a, b) => (b.data || "").localeCompare(a.data || "") || (a.titulo || "").localeCompare(b.titulo || "", "pt"));
+  const temas = [...new Set([...temasAtivos().map(t => t.nome), ...S.faixas.flatMap(f => f.temas || [])])];
+  const semLetra = S.faixas.filter(f => +f.etapa === 5 && !(f.letra || "").trim()).length;
+  return `<div class="bar"><input id="q" type="search" placeholder="Buscar no catálogo" value="${esc(S.q)}" aria-label="Buscar no catálogo"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${temas.map(t => `<option${S.tema === t ? " selected" : ""}>${esc(t)}</option>`).join("")}</select><button class="btn" id="copiaCat">Copiar lista para pitching</button><button class="btn pri ed" id="addCat">Nova faixa lançada</button></div>
+  <p style="color:var(--mut);margin:0 0 6px">${L.length} ${L.length === 1 ? "faixa" : "faixas"}${S.tema ? " com o tema " + esc(S.tema) : " no catálogo"}${semLetra ? ` · ${semLetra} ainda sem letra` : ""}. Toque numa faixa para ver a letra, os temas e o áudio.</p>` +
+  (L.map(f => { const st = streamsDa(f);
+    const num = st !== null ? nf(st) + " streams (ONErpm)" : f.plays ? nf(f.plays) + " plays no Spotify" + (f.playsData ? " em " + fmt(f.playsData) : "") : "";
+    return `<button class="it" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista, f.data ? fmt(f.data) : "", f.isrc].filter(Boolean).join(" · "))}</div><div class="tg">${esc((f.temas || []).join(" · ") || "Sem tema")}${(f.letra || "").trim() ? "" : " · sem letra"}</div></div><div class="r">${num ? `<span class="m">${num}</span>` : ""}</div></button>`; }).join("") || `<p class="empty">Nenhuma faixa lançada ${S.tema || S.q ? "com esse filtro" : "ainda"}.</p>`);
+}
+document.addEventListener("click", async e => {
+  if (e.target.id === "addCat" && S.canEdit) { openSheet(null); $("fEtapa").value = 5; return; }
+  if (e.target.id === "copiaCat") {
+    let L = S.faixas.filter(f => +f.etapa === 5); if (S.tema) L = L.filter(f => (f.temas || []).includes(S.tema));
+    const txt = `Músicas que Evangelizam · catálogo${S.tema ? " · tema: " + S.tema : ""}\n\n` + L.map(f => `${f.titulo}${f.artista ? " · " + f.artista : ""}${f.data ? " · " + fmt(f.data) : ""}${f.isrc ? " · ISRC " + f.isrc : ""}${(f.temas || []).length ? "\n  Temas: " + f.temas.join(", ") : ""}${f.link ? "\n  " + f.link : ""}`).join("\n\n");
+    try { await navigator.clipboard.writeText(txt); toast("Lista copiada."); } catch (x) { toast("Não consegui copiar automaticamente."); }
+  }
+});
+
+// ---------- Relatório mensal da ONErpm (Excel "Detalhado", aba Masters) ----------
+const LOJA = s => { const n = norm(s); return /spotify/.test(n) ? "Spotify" : /youtube/.test(n) ? "YouTube" : /apple|itunes/.test(n) ? "Apple Music" : /deezer/.test(n) ? "Deezer" : /amazon/.test(n) ? "Amazon" : /tiktok|resso/.test(n) ? "TikTok" : /facebook|instagram|meta/.test(n) ? "Meta" : String(s || "Outras").trim() || "Outras"; };
+function streamsBox() {
+  const M = S.streams.slice().sort((a, b) => b.mes.localeCompare(a.mes)); const m = M.find(x => x.mes === S.mesSt) || M[0];
+  const imp = S.canEdit ? `<div class="up" style="margin-top:8px"><label class="btn">Importar relatório da ONErpm<input type="file" id="oneFile" accept=".xlsx,.xls,.csv" hidden></label><span id="oneMsg" style="color:var(--mut);font-size:14px">No painel: Analíticos Mensais &amp; Contabilidade, Contabilidade, Relatórios Mensais, formato Detalhado.</span></div>` : "";
+  if (!m) return `<h2 class="frh">Streams por plataforma (ONErpm)</h2>${imp || `<p class="empty">Nenhum relatório importado ainda.</p>`}`;
+  const lojas = Object.entries(m.lojas || {}).sort((a, b) => b[1] - a[1]), max = lojas[0]?.[1] || 1;
+  const top = Object.values(m.faixas || {}).sort((a, b) => b.qtd - a.qtd).slice(0, 10);
+  return `<h2 class="frh">Streams por plataforma (ONErpm)<span>${nf(m.total || 0)}</span></h2>
+  <div class="bar" style="margin-top:8px"><select id="mesSt" aria-label="Mês do relatório">${M.map(x => `<option value="${esc(x.mes)}"${x.mes === m.mes ? " selected" : ""}>${esc(mesNome(x.mes))}</option>`).join("")}</select></div>
+  ${lojas.map(([l, q]) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}</span><b>${nf(q)}</b></div><div style="height:10px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / max * 100).toFixed(1)}%;background:var(--ocre);border-radius:6px"></div></div></div>`).join("")}
+  <p style="color:var(--mut);margin:14px 0 4px;font-weight:600">Faixas mais ouvidas no mês</p>${top.map((x, i) => `<div class="pd"><div style="width:26px;color:var(--mut)">${i + 1}</div><div style="flex:1"><div class="t">${esc(x.titulo)}</div><div style="color:var(--mut);font-size:13px">${esc(x.artista || "")}</div></div><b>${nf(x.qtd)}</b></div>`).join("")}${imp}`;
+}
+const mesNome = k => { const [y, mm] = String(k).split("-"); return (["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"][+mm - 1] || k) + " de " + y; };
+function mesDe(v) {
+  if (v instanceof Date && !isNaN(v)) return v.getFullYear() + "-" + String(v.getMonth() + 1).padStart(2, "0");
+  if (typeof v === "number" && v > 30000) { const d = new Date(Math.round((v - 25569) * 864e5)); return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0"); }
+  const t = String(v || ""); let m = t.match(/(\d{4})[-\/.](\d{1,2})/); if (m) return m[1] + "-" + m[2].padStart(2, "0");
+  m = t.match(/(\d{1,2})[-\/.](\d{4})/); if (m) return m[2] + "-" + m[1].padStart(2, "0");
+  m = t.match(/\d{1,2}[-\/.](\d{1,2})[-\/.](\d{4})/); if (m) return m[2] + "-" + m[1].padStart(2, "0");
+  return "";
+}
+let xlsxP = null;
+document.addEventListener("change", async e => {
+  if (e.target.id === "mesSt") { S.mesSt = e.target.value; render(); return; }
+  if (e.target.id !== "oneFile" || !S.canEdit) return;
+  const f = e.target.files[0]; if (!f) return; const msg = t => { const el = $("oneMsg"); if (el) el.textContent = t; };
+  try {
+    msg("Lendo o relatório…");
+    if (!xlsxP) xlsxP = window.XLSX ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+    await xlsxP;
+    const wb = window.XLSX.read(await f.arrayBuffer(), { cellDates: true });
+    const nomes = wb.SheetNames.slice().sort((a, b) => (/master/i.test(b) ? 1 : 0) - (/master/i.test(a) ? 1 : 0));
+    let linhas = null, col = null;
+    for (const n of nomes) {
+      const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: "" });
+      const hi = rows.findIndex(r => r.some(c => /^quant/i.test(norm(c))) && r.some(c => /store|loja|plataforma/i.test(norm(c))));
+      if (hi < 0) continue;
+      const H = rows[hi].map(c => norm(c));
+      const idx = re => H.findIndex(h => re.test(h));
+      col = { titulo: idx(/^track title|^titulo da faixa|^track$|^title$|^titulo$/), isrc: idx(/^isrc/), artista: idx(/^artist|^artista/), loja: idx(/^store|^loja|^plataforma/), mes: idx(/transaction month|mes da transacao|^month|^mes/), qtd: idx(/^quant/), tipo: idx(/sale type|tipo de venda/) };
+      linhas = rows.slice(hi + 1); break;
+    }
+    if (!linhas || col.qtd < 0 || col.loja < 0) throw new Error("não achei as colunas Store e Quantity. Use o formato Detalhado.");
+    const porMes = {};
+    for (const r of linhas) {
+      const q = +String(r[col.qtd]).replace(/[^\d.\-]/g, "") || 0; if (!q) continue;
+      const mes = mesDe(r[col.mes]) || "sem-mes"; const M = porMes[mes] ??= { mes, total: 0, lojas: {}, faixas: {} };
+      const loja = LOJA(r[col.loja]); const isrc = col.isrc >= 0 ? String(r[col.isrc]).toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
+      const titulo = col.titulo >= 0 ? String(r[col.titulo]).trim() : ""; const k = isrc || chave(titulo) || "sem-titulo";
+      M.total += q; M.lojas[loja] = (M.lojas[loja] || 0) + q;
+      const F = M.faixas[k] ??= { titulo: titulo || isrc, isrc, artista: col.artista >= 0 ? String(r[col.artista]).trim() : "", qtd: 0 }; F.qtd += q;
+    }
+    const meses = Object.values(porMes); if (!meses.length) throw new Error("o relatório não tem linhas com quantidade.");
+    for (const M of meses) {
+      await setDoc(doc(fs, "streams", M.mes), { ...M, importado: Date.now(), arquivo: f.name });
+      if (/^\d{4}-\d{2}$/.test(M.mes)) { const [y, mm] = M.mes.split("-").map(Number); const fim = isoD(new Date(y, mm, 0)); await setDoc(doc(fs, "nums", "onerpm-" + M.mes), { metrica: "streams_mes", data: fim, valor: Math.round(M.total), nota: "Relatório ONErpm" }); }
+    }
+    S.mesSt = meses.map(m => m.mes).sort().pop();
+    logAuto("Relatório da ONErpm importado: " + meses.map(m => mesNome(m.mes) + " (" + nf(Math.round(m.total)) + " streams)").join(", ") + ".");
+    toast("Relatório importado."); render();
+  } catch (x) { msg("Não consegui importar: " + (x.message || x)); }
 });
