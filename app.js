@@ -193,7 +193,7 @@ function render(){
   $("projs").innerHTML=[...new Set(S.faixas.map(f=>f.projeto).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join("");
 }
 
-function route(){const h=location.hash.slice(1);if(S.parceiro){S.view=h==="numeros"?"numeros":"catalogo";render();return}S.view=(["faixas","catalogo","videos","calendario","pendencias","numeros","diario","relatorio"].includes(h)||(h==="equipe"&&S.isAdmin))?h:"faixas";render()}
+function route(){const h=location.hash.slice(1);if(S.parceiro){S.view=h==="numeros"?"numeros":"catalogo";render();return}S.view=(["faixas","catalogo","calendario","pendencias","numeros","diario","relatorio"].includes(h)||(h==="equipe"&&S.isAdmin))?h:"faixas";render()}
 addEventListener("hashchange",route);
 
 function openSheet(f){
@@ -255,7 +255,7 @@ document.addEventListener("change",async e=>{
   if(id&&db&&S.canEdit){await db.doc("pend/"+id).update({feito:e.target.checked}).catch(()=>{});const p=S.pend.find(x=>x.id===id);if(p&&e.target.checked)logAuto("Pendência concluída: "+p.texto)}
 });
 document.addEventListener("input",e=>{if(e.target.id==="q"){S.q=e.target.value;render()}});
-document.addEventListener("change",e=>{if(e.target.id==="temaF"){S.tema=e.target.value;render()}});
+document.addEventListener("change",e=>{if(e.target.id==="temaF"){S.tema=e.target.value;render()}if(e.target.id==="vcat"){S.vcat=e.target.value;render()}});
 document.addEventListener("submit",async e=>{
   if(e.target.id==="pform"){e.preventDefault();if(!db||!S.canEdit)return;
     const d={texto:$("pTexto").value.trim(),area:$("pArea").value,prazo:$("pPrazo").value,feito:false,criado:Date.now()};
@@ -685,17 +685,20 @@ function catalogo() {
   const BASE = S.parceiro ? S.vitrine : S.faixas;
   let L = BASE.filter(f => +f.etapa === 5);
   if (S.tema) L = L.filter(f => (f.temas || []).includes(S.tema));
+  const vids = f => f.videos || [];
+  const VF = { semvideo: f => !vids(f).length, semyt: f => !vids(f).some(v => v.pub), semcid: f => !vids(f).some(v => v.cid), semspot: f => !vids(f).some(v => v.spot), comvideo: f => vids(f).length > 0 };
+  if (S.vcat && VF[S.vcat]) L = L.filter(VF[S.vcat]);
   const q = norm(S.q); if (q) L = L.filter(f => norm([f.titulo, f.artista, f.compositor, f.letra, ...(f.temas || [])].join(" ")).includes(q));
   L.sort((a, b) => (b.data || "").localeCompare(a.data || "") || (a.titulo || "").localeCompare(b.titulo || "", "pt"));
   const temas = [...new Set([...temasAtivos().map(t => t.nome), ...S.faixas.flatMap(f => f.temas || [])])];
   const semLetra = S.parceiro ? 0 : S.faixas.filter(f => +f.etapa === 5 && !(f.letra || "").trim()).length;
   const novos = BASE.filter(f => +f.etapa < 5 && (S.parceiro || f.vitrine)).sort((a, b) => (a.data || "9").localeCompare(b.data || "9"));
   const novosH = novos.length ? `<h2 class="frh">Próximos lançamentos<span>${novos.length}</span></h2>` + novos.map(f => `<button class="it" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista, f.data ? "previsto para " + fmt(f.data) : "data a definir"].filter(Boolean).join(" · "))}</div>${(f.temas || []).length ? `<div class="tg">${esc(f.temas.join(" · "))}</div>` : ""}</div></button>`).join("") + `<h2 class="frh">Já lançadas<span>${L.length}</span></h2>` : "";
-  return (S.parceiro ? `<p style="margin:0 0 10px">Catálogo do selo Músicas que Evangelizam. Toque numa faixa para ouvir, ver a letra e os temas.</p>` : "") + `<div class="bar"><input id="q" type="search" placeholder="Buscar no catálogo" value="${esc(S.q)}" aria-label="Buscar no catálogo"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${temas.map(t => `<option${S.tema === t ? " selected" : ""}>${esc(t)}</option>`).join("")}</select><button class="btn" id="copiaCat">Copiar lista para pitching</button>${S.canEdit ? `<button class="btn pri" id="addCat">Nova faixa lançada</button>` : ""}</div>
+  return (S.parceiro ? `<p style="margin:0 0 10px">Catálogo do selo Músicas que Evangelizam. Toque numa faixa para ouvir, ver a letra e os temas.</p>` : "") + `<div class="bar"><input id="q" type="search" placeholder="Buscar no catálogo" value="${esc(S.q)}" aria-label="Buscar no catálogo"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${temas.map(t => `<option${S.tema === t ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>${S.parceiro ? "" : `<select id="vcat" aria-label="Filtrar por vídeo" style="flex:0 1 200px">${[["", "Vídeos: todas"], ["comvideo", "Com vídeo"], ["semvideo", "Sem vídeo"], ["semyt", "Fora do YouTube"], ["semcid", "Sem Content ID"], ["semspot", "Vídeo fora do Spotify"]].map(([k, t]) => `<option value="${k}"${(S.vcat || "") === k ? " selected" : ""}>${t}</option>`).join("")}</select>`}<button class="btn" id="copiaCat">Copiar lista para pitching</button>${S.canEdit ? `<button class="btn pri" id="addCat">Nova faixa lançada</button>` : ""}</div>
   <p style="color:var(--mut);margin:0 0 6px">${L.length} ${L.length === 1 ? "faixa" : "faixas"}${S.tema ? " com o tema " + esc(S.tema) : " no catálogo"}${semLetra ? ` · ${semLetra} ainda sem letra` : ""}. Toque numa faixa para ver a letra, os temas e o áudio.</p>` + novosH +
   (L.map(f => { const st = streamsDa(f);
     const num = st !== null ? nf(Math.round(st)) + " streams (ONErpm)" : f.plays ? nf(f.plays) + " plays no Spotify" + (f.playsData ? " em " + fmt(f.playsData) : "") : "";
-    return `<button class="it" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista, f.data ? fmt(f.data) : "", f.isrc].filter(Boolean).join(" · "))}</div><div class="tg">${esc((f.temas || []).join(" · ") || "Sem tema")}${(f.letra || "").trim() ? "" : " · sem letra"}</div></div><div class="r">${num ? `<span class="m">${num}</span>` : ""}</div></button>`; }).join("") || `<p class="empty">Nenhuma faixa lançada ${S.tema || S.q ? "com esse filtro" : "ainda"}.</p>`);
+    return `<button class="it" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista, f.data ? fmt(f.data) : "", f.isrc].filter(Boolean).join(" · "))}</div><div class="tg">${esc([(f.arquivos || []).length ? "Áudio" : "", (f.videos || []).length ? ((f.videos || []).length > 1 ? (f.videos || []).length + " vídeos" : "Vídeo") : "", ...((f.temas || []).length ? f.temas : ["Sem tema"])].filter(Boolean).join(" · "))}${(f.letra || "").trim() ? "" : " · sem letra"}</div></div><div class="r">${num ? `<span class="m">${num}</span>` : ""}</div></button>`; }).join("") || `<p class="empty">Nenhuma faixa lançada ${S.tema || S.q ? "com esse filtro" : "ainda"}.</p>`);
 }
 document.addEventListener("click", async e => {
   if (e.target.id === "addCat" && S.canEdit) { openSheet(null); $("fEtapa").value = 5; return; }
@@ -732,7 +735,7 @@ function streamsBox() {
   <p style="color:var(--mut);margin:6px 0 2px;font-weight:600">Plataformas de música</p>
   ${lojas.map(([l, q]) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}</span><b>${nf(Math.round(q))}</b></div><div style="height:10px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / max * 100).toFixed(1)}%;background:var(--ocre);border-radius:6px"></div></div></div>`).join("")}
   ${m.redes ? `<p style="color:var(--mut);margin:16px 0 2px;font-weight:600">Redes sociais: as músicas usadas em vídeos (${nf(Math.round(m.redes))})</p>` + Object.entries(m.lojasRedes || {}).sort((a, b) => b[1] - a[1]).map(([l, q]) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}</span><b>${nf(Math.round(q))}</b></div><div style="height:10px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / Math.max(...Object.values(m.lojasRedes)) * 100).toFixed(1)}%;background:var(--gold);border-radius:6px"></div></div></div>`).join("") : ""}
-  <p style="color:var(--mut);margin:14px 0 4px;font-weight:600">${m.mes === "*" ? "Faixas no período, da mais ouvida para a menos ouvida" : "Faixas no mês, da mais ouvida para a menos ouvida"} (${todasF.length})</p>${top.map((x, i) => `<div class="pd"><div style="width:26px;color:var(--mut)">${i + 1}</div><div style="flex:1"><div class="t">${esc(x.titulo)}</div><div style="color:var(--mut);font-size:13px">${esc(separaCreditos(x.artista).artista || x.artista || "")}${x.redes ? " · " + nf(Math.round(x.redes)) + " em vídeos nas redes" : ""}</div></div><b>${nf(Math.round(x.qtd))}</b></div>`).join("")}${imp}`;
+  <p style="color:var(--mut);margin:14px 0 4px;font-weight:600">${m.mes === "*" ? "Faixas no período, da mais ouvida para a menos ouvida" : "Faixas no mês, da mais ouvida para a menos ouvida"} (${todasF.length})</p>${top.map((x, i) => `<button class="pd stl" data-st="${esc(x.isrc || "")}" data-stt="${esc(x.titulo || "")}"><div style="width:26px;color:var(--mut)">${i + 1}</div><div style="flex:1"><div class="t">${esc(x.titulo)}</div><div style="color:var(--mut);font-size:13px">${esc(separaCreditos(x.artista).artista || x.artista || "")}${x.redes ? " · " + nf(Math.round(x.redes)) + " em vídeos nas redes" : ""}</div></div><b>${nf(Math.round(x.qtd))}</b></button>`).join("")}${imp}`;
 }
 const mesNome = k => { const [y, mm] = String(k).split("-"); return (["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"][+mm - 1] || k) + " de " + y; };
 function mesDe(v) {
@@ -1039,6 +1042,16 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "11/12 13h30";
+const VERSAO = "11/12 13h35";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
+
+// Números ligados ao Catálogo: tocar numa faixa do relatório abre a faixa
+document.addEventListener("click", e => {
+  const b = e.target.closest(".stl"); if (!b) return;
+  const isrc = b.dataset.st, t = chave(b.dataset.stt);
+  const base = S.parceiro ? S.vitrine : S.faixas;
+  const f = base.find(x => (isrc && x.isrc === isrc)) || base.find(x => chave(x.titulo) === t);
+  if (!f) { toast("Essa faixa ainda não está no Catálogo. Toque em Levar as faixas dos relatórios para o Catálogo."); return; }
+  if (S.parceiro) openVer(f.id); else openSheet(f);
+});
