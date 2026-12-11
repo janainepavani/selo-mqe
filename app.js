@@ -706,7 +706,7 @@ document.addEventListener("click", async e => {
 const LOJA = s => { const n = norm(s); return /spotify/.test(n) ? "Spotify" : /youtube/.test(n) ? "YouTube" : /apple|itunes/.test(n) ? "Apple Music" : /deezer/.test(n) ? "Deezer" : /amazon/.test(n) ? "Amazon" : /tiktok|resso/.test(n) ? "TikTok" : /facebook|instagram|meta/.test(n) ? "Meta" : String(s || "Outras").trim() || "Outras"; };
 function streamsBox() {
   const M = S.streams.slice().sort((a, b) => b.mes.localeCompare(a.mes)); const m = M.find(x => x.mes === S.mesSt) || M[0];
-  const imp = S.canEdit ? `<div class="up" style="margin-top:8px"><label class="btn">Importar relatório da ONErpm<input type="file" id="oneFile" accept=".xlsx,.xls,.csv" hidden></label><span id="oneMsg" style="color:var(--mut);font-size:14px">No painel: Analíticos Mensais &amp; Contabilidade, Contabilidade, Relatórios Mensais, formato Detalhado.</span></div>` : "";
+  const imp = S.canEdit ? `<div class="up" style="margin-top:8px"><label class="btn">Importar relatório da ONErpm<input type="file" id="oneFile" accept=".xlsx,.xls,.csv" hidden></label><span id="oneMsg" style="color:var(--mut);font-size:14px">No painel da ONErpm, na conta do selo: Accounting, Monthly Reports, formato Detailed.</span></div>` : "";
   if (!m) return `<h2 class="frh">Streams por plataforma (ONErpm)</h2>${imp || `<p class="empty">Nenhum relatório importado ainda.</p>`}`;
   const lojas = Object.entries(m.lojas || {}).sort((a, b) => b[1] - a[1]), max = lojas[0]?.[1] || 1;
   const top = Object.values(m.faixas || {}).sort((a, b) => b.qtd - a.qtd).slice(0, 10);
