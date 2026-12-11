@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selo Músicas que Evangelizam</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#163828">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calmo, de trabalho, claro para ler em movimento
+   IDEA: a régua de produção que leva cada faixa do programa ao fonograma
+   PICTURE: faixa verde-escura com a logo, os círculos do selo e as seis etapas
+   COLOUR/TYPE: identidade do selo: verde #163828/#2D6647, verde-lima #5BAA3C, dourado #C9A85C; Montserrat
+   LAYOUT: régua no topo, abas, lista em uma coluna, folha de edição por baixo */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1a13);--ink:light-dark(#1F2A24,#e9f1ec);--mut:light-dark(#5d6d63,#a9bcb0);--line:light-dark(#dfeadb,#24382c);--card:light-dark(#f4f9f1,#15221a);--vin:#163828;--mid:#2D6647;--ocre:#5BAA3C;--gold:#C9A85C;--ok:light-dark(#2d6a3e,#7cc490);--warn:light-dark(#9a5b10,#e7b46a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Montserrat,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ocre);outline-offset:2px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="out">
+
+<style>
+.top{background:var(--vin);color:#fff;padding:22px 0 18px;position:relative;overflow:hidden}
+.top::before,.top::after{content:"";position:absolute;border-radius:50%;pointer-events:none}
+.top::before{width:340px;height:340px;right:-90px;top:-150px;background:var(--mid);opacity:.7}
+.top::after{width:260px;height:260px;right:-120px;bottom:-170px;background:var(--ocre);opacity:.55}
+.top .wrap{position:relative;z-index:1}
+.logo{height:clamp(46px,9vw,62px);width:auto;display:block}
+.top h1{margin:0 0 8px}
+.top p{margin:0;color:#A8D08D;font-size:15px}
+.rule{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:18px}
+.st{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:10px 10px 8px;text-align:left;color:#fff;min-height:84px;position:relative}
+.st b{display:block;font-size:clamp(26px,5vw,36px);line-height:1;font-weight:600}
+.st span{font-size:13px;color:#d9ebcf}
+.st.on{background:var(--ocre);border-color:var(--ocre)}
+.st.on span{color:#0f2418}
+.st:not(:last-child)::after{content:"";position:absolute;right:-5px;top:50%;width:4px;height:2px;background:rgba(255,255,255,.3)}
+@media(max-width:600px){.rule{grid-template-columns:repeat(3,minmax(0,1fr))}.st::after{display:none}}
+.fr{display:flex;gap:6px;margin-top:14px;overflow-x:auto;padding-bottom:2px}
+.fr button,.fr input{flex:none;min-height:40px;padding:6px 14px;border-radius:99px;border:1px solid rgba(255,255,255,.3);background:none;color:#fff;font-weight:600;font-size:15px}
+.fr button.on{background:#fff;color:var(--vin);border-color:#fff}
+.fr input{background:rgba(255,255,255,.1);width:200px;font-weight:500}
+.fr input::placeholder{color:#d9ebcf}
+.fr .ghost{border-style:dashed;color:#d9ebcf}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;overflow-x:auto}
+.tabs a{flex:none;padding:14px 14px 12px;text-decoration:none;color:var(--mut);font-weight:600;border-bottom:3px solid transparent}
+.tabs a.on{color:var(--ink);border-color:var(--ocre)}
+</style>
+<header class="top">
+  <div class="wrap">
+    <h1><img class="logo" src="logo.png" alt="Músicas que Evangelizam"></h1>
+    <p id="sum">Carregando o selo…</p>
+    <p class="quem"><span id="quem"></span> <button data-l="out" class="sair">Sair</button></p>
+    <div class="fr" id="fr" role="toolbar" aria-label="Frentes do selo"></div>
+    <div class="rule" id="rule"></div>
+  </div>
+</header>
+<nav class="tabs wrap" id="tabs">
+  <a href="#faixas" data-v="faixas">Faixas</a>
+  <a href="#calendario" data-v="calendario">Calendário</a>
+  <a href="#pendencias" data-v="pendencias">Pendências</a>
+  <a href="#numeros" data-v="numeros">Números</a>
+  <a href="#equipe" data-v="equipe" id="tabEq" hidden>Equipe</a>
+</nav>
+
+<style>
+main{padding:18px 0 90px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.bar input,.bar select{flex:1 1 180px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.btn.pri{background:var(--mid);color:#fff;border-color:var(--mid)}
+:root[data-theme=dark] .btn.pri{background:var(--ocre);border-color:var(--ocre);color:#0f2418}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.pri{background:var(--ocre);border-color:var(--ocre);color:#0f2418}}
+.grp h2{font-size:15px;margin:22px 0 6px;color:var(--mut);font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.it{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 2px}
+.it:hover{background:var(--card)}
+.it .t{font-weight:600;font-size:17px}
+.it .m{color:var(--mut);font-size:14px}
+.it .r{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+.pill{font-size:13px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.pill.d0{color:var(--warn);border-color:currentColor}.pill.d1{color:var(--ocre);border-color:currentColor}.pill.d2{color:var(--ok);border-color:currentColor}
+.empty{padding:30px 4px;color:var(--mut)}
+.frh{font-size:22px;margin:30px 0 0;padding-bottom:6px;border-bottom:2px solid var(--ocre);display:flex;justify-content:space-between;gap:8px}
+.frh span{color:var(--mut);font-weight:500}
+.frh:first-of-type{margin-top:12px}
+.cal .it .dt{flex:none;width:64px;font-weight:700;font-size:22px;line-height:1;color:var(--ocre)}
+.cal .it .dt small{display:block;font-size:13px;font-weight:500;color:var(--mut);margin-top:3px}
+.pd{display:flex;gap:12px;align-items:flex-start;border-bottom:1px solid var(--line);padding:10px 2px}
+.pd input[type=checkbox]{width:24px;height:24px;margin:2px 0 0;accent-color:var(--vin);flex:none}
+.pd.done .t{text-decoration:line-through;color:var(--mut)}
+.pd .x{margin-left:auto;background:none;border:0;color:var(--mut);min-width:44px;min-height:36px}
+.fig{position:relative;height:240px;margin:8px 0 18px;background:var(--card);border-radius:12px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:8px;margin-top:10px}
+.mc{display:flex;flex-direction:column;gap:4px;text-align:left;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);min-height:110px}
+.mc.on{border-color:var(--ocre);box-shadow:inset 0 0 0 1px var(--ocre)}
+.mc .mn{font-size:13px;color:var(--mut);font-weight:600}
+.mc b{font-size:clamp(24px,5vw,30px);line-height:1.1}
+.mc .md{font-size:13px;color:var(--mut)}
+.mc i{font-style:normal;font-weight:600}.mc .up{color:var(--ok)}.mc .dn{color:#b0263b}
+.det{margin-top:12px}
+body.ro .ed{display:none!important}
+body.out .rule,body.out .fr,body.out .tabs,body.out #sum,body.out .quem{display:none}
+.quem{margin:6px 0 0!important;font-size:13px!important;color:#d9ebcf!important}
+.sair{background:none;border:0;color:#fff;text-decoration:underline;font-size:13px;min-height:32px;padding:0 4px}
+.gate{max-width:440px;margin:24px auto}.gate h2{font-size:26px;margin:0 0 6px}.gate p{color:var(--mut)}
+.err{color:#b0263b;min-height:1.2em}
+.note{background:var(--card);border:1px solid var(--ocre);border-radius:12px;padding:14px;margin:6px 0 10px}
+.sel{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:4px 8px;margin-left:auto}
+.pd .acts{margin-top:8px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(20px);background:var(--vin);color:#fff;padding:12px 18px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;z-index:30;max-width:90vw}
+.toast.on{opacity:1;transform:translateX(-50%)}
+</style>
+<main class="wrap" id="main"><p class="empty">Abrindo o app do selo…</p></main>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgba(10,24,16,.5);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.sheet.open{display:flex}
+.pane{background:var(--bg);width:min(640px,100%);max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:20px max(4vw,16px) 28px}
+.pane h3{margin:0 0 12px;font-size:22px}
+.f{display:grid;gap:4px;margin-bottom:12px}
+.gate .f label,.f label{font-size:14px;color:var(--mut);font-weight:600}
+.f input,.f select,.f textarea{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px;width:100%}
+.f textarea{min-height:90px;resize:vertical}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+@media(max-width:480px){.two{grid-template-columns:minmax(0,1fr)}}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.acts .del{margin-left:auto;color:#b0263b}
+</style>
+<div class="sheet" id="sheet"><form class="pane" id="form">
+  <h3 id="ftitle">Faixa</h3>
+  <div class="f"><label for="fTitulo">Título</label><input id="fTitulo" required></div>
+  <div class="f"><label for="fFrente">Frente</label><select id="fFrente"></select></div>
+  <div class="two">
+    <div class="f"><label for="fProjeto">Projeto</label><input id="fProjeto" list="projs"></div>
+    <div class="f"><label for="fArtista">Artista</label><input id="fArtista"></div>
+  </div>
+  <div class="two">
+    <div class="f"><label for="fEtapa">Etapa</label><select id="fEtapa"></select></div>
+    <div class="f"><label for="fDireitos">Direitos</label><select id="fDireitos"><option value="0">Pendente</option><option value="1">Em liberação</option><option value="2">Liberado</option></select></div>
+  </div>
+  <div class="two">
+    <div class="f"><label for="fCompositor">Compositor</label><input id="fCompositor"></div>
+    <div class="f"><label for="fTipo">Tipo</label><select id="fTipo"><option>A confirmar</option><option>Autoral</option><option>Cover</option><option>Medley</option><option>Oração</option></select></div>
+  </div>
+  <div class="f"><label for="fData">Data de lançamento</label><input id="fData" type="date"></div>
+  <div class="f"><label for="fNotas">Notas</label><textarea id="fNotas"></textarea></div>
+  <div class="acts">
+    <button class="btn pri" type="submit">Salvar</button>
+    <button class="btn" type="button" id="fCancel">Cancelar</button>
+    <button class="btn del" type="button" id="fDel">Excluir</button>
+  </div>
+  <datalist id="projs"></datalist>
+</form></div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

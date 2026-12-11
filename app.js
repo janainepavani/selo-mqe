@@ -1,0 +1,327 @@
+// App do selo Músicas que Evangelizam: GitHub Pages + Firebase (Auth e Firestore)
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+  sendPasswordResetEmail, sendEmailVerification, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, writeBatch,
+  serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { firebaseConfig } from "./firebase-config.js";
+
+const ADMIN_EMAIL = "janaine@janainepavani.com";
+const fb = initializeApp(firebaseConfig);
+const auth = getAuth(fb);
+const fs = getFirestore(fb);
+// Adaptador com a mesma forma usada pelo app (collection().onSnapshot, doc().set/update/delete)
+const db = {
+  collection: c => ({ onSnapshot: (cb, err) => onSnapshot(collection(fs, c), s => cb({ docs: s.docs }), err) }),
+  doc: p => { const r = doc(fs, p); return { set: d => setDoc(r, d), update: d => updateDoc(r, d), delete: () => deleteDoc(r) }; }
+};
+
+const ETAPAS=["Origem","Curadoria","Pós-produção","Aprovação","Preparação","Lançado"];
+const DIR=["Pendente","Em liberação","Liberado"];
+const MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+const S={canEdit:false,isAdmin:false,users:[],allowed:[],met:"spotify_ouvintes",faixas:[],pend:[],nums:[],frentes:[],fr:"",frEdit:null,etapa:-1,q:"",view:"faixas",ok:false};
+try{S.fr=localStorage.getItem("selo-frente")||""}catch(e){}
+const FR=()=>S.frentes.slice().sort((a,b)=>(a.ordem??99)-(b.ordem??99)||(a.nome||"").localeCompare(b.nome||"","pt"));
+const frNome=id=>(S.frentes.find(f=>f.id===id)||{}).nome||"Sem frente";
+const vis=()=>S.fr?S.faixas.filter(f=>f.frente===S.fr):S.faixas;
+function frRow(){
+  const ed=S.frEdit;
+  const chips=[`<button data-fr="" class="${S.fr===""?"on":""}">Todas</button>`].concat(FR().map(f=>ed===f.id?`<input id="frIn" value="${esc(f.nome)}" aria-label="Novo nome da frente">`:`<button data-fr="${esc(f.id)}" class="${S.fr===f.id?"on":""}">${esc(f.nome)}</button>`));
+  if(S.canEdit){chips.push(ed==="new"?`<input id="frIn" placeholder="Nome da nova frente" aria-label="Nome da nova frente">`:`<button class="ghost" data-frnew>+ Nova frente</button>`);
+  if(S.fr&&!ed)chips.push(`<button class="ghost" data-frren>Renomear</button>`);}
+  $("fr").innerHTML=chips.join("");
+  const i=$("frIn");if(i){i.focus();i.select()}
+}
+async function saveFr(){
+  const i=$("frIn");if(!i||!db)return;const nome=i.value.trim(),ed=S.frEdit;S.frEdit=null;
+  if(nome){if(ed==="new"){const id=nid();S.fr=id;await db.doc("frentes/"+id).set({nome,ordem:S.frentes.length+1}).catch(()=>{})}
+  else await db.doc("frentes/"+ed).update({nome}).catch(()=>{})}
+  render();
+}
+let editId=null,delArm=false;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const hoje=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const fmt=s=>{if(!s)return"";const[y,m,d]=s.split("-");return +d+" "+MES[+m-1]+" "+y};
+
+$("fEtapa").innerHTML=ETAPAS.map((e,i)=>`<option value="${i}">${e}</option>`).join("");
+
+function rule(){
+  const c=ETAPAS.map((_,i)=>vis().filter(f=>+f.etapa===i).length);
+  $("rule").innerHTML=ETAPAS.map((e,i)=>`<button class="st${S.etapa===i?" on":""}" data-e="${i}" aria-pressed="${S.etapa===i}"><b>${c[i]}</b><span>${e}</span></button>`).join("");
+  const abertas=S.pend.filter(p=>!p.feito).length;
+  $("sum").textContent=S.ok?`${vis().length} faixas ${S.fr?"em "+frNome(S.fr):"no fluxo"} · ${abertas} pendências abertas`:"Carregando o selo…";
+}
+
+function faixas(){
+  let L=vis().slice();
+  if(S.etapa>=0)L=L.filter(f=>+f.etapa===S.etapa);
+  const q=S.q.toLowerCase();
+  if(q)L=L.filter(f=>[f.titulo,f.projeto,f.artista,f.compositor,f.notas].join(" ").toLowerCase().includes(q));
+  const filtro=S.etapa>=0?`<button class="btn" id="clr">Mostrar todas as etapas</button>`:"";
+  const ordem=FR().map(f=>f.id).concat([""]);
+  const porFr={};L.forEach(f=>{const k=ordem.includes(f.frente)?f.frente:"";(porFr[k]??=[]).push(f)});
+  const blocos=ordem.filter(k=>porFr[k]).map(k=>(S.fr?"":`<h2 class="frh">${esc(frNome(k))}<span>${porFr[k].length}</span></h2>`)+projetos(porFr[k])).join("");
+  return `<div class="bar"><input id="q" type="search" placeholder="Buscar faixa, artista, compositor" value="${esc(S.q)}" aria-label="Buscar"><button class="btn pri ed" id="add">Nova faixa</button>${filtro}</div>`+
+  (L.length?blocos:`<p class="empty">Nenhuma faixa ${S.q||S.etapa>=0||S.fr?"com esse filtro":"ainda"}.</p>`);
+}
+function projetos(L){
+  const g={};L.forEach(f=>{(g[f.projeto||"Sem projeto"]??=[]).push(f)});
+  const ks=Object.keys(g).sort((a,b)=>a.localeCompare(b,"pt"));
+  return ks.map(k=>`<section class="grp"><h2><span>${esc(k)}</span><span>${g[k].length}</span></h2>`+
+    g[k].sort((a,b)=>(a.titulo||"").localeCompare(b.titulo||"","pt")).map(f=>`<button class="it" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.compositor&&("comp. "+f.compositor),f.tipo].filter(Boolean).join(" · "))}</div>${f.notas?`<div class="m">${esc(f.notas)}</div>`:""}</div><div class="r"><span class="pill">${ETAPAS[+f.etapa]||""}</span><span class="pill d${+f.direitos||0}">${DIR[+f.direitos||0]}</span>${f.data?`<span class="m">${fmt(f.data)}</span>`:""}</div></button>`).join("")+`</section>`).join("");
+}
+
+function calendario(){
+  const L=vis().filter(f=>f.data).sort((a,b)=>a.data.localeCompare(b.data));
+  const sem=vis().filter(f=>!f.data&&+f.etapa<5).length;
+  const g={};L.forEach(f=>{const[y,m]=f.data.split("-");(g[y+"-"+m]??=[]).push(f)});
+  const h=hoje();
+  return `<div class="cal"><p class="m" style="color:var(--mut);margin:0 0 6px">${sem} faixas ainda sem data. Toque numa faixa para marcar o lançamento.</p>`+
+  (L.length?Object.keys(g).map(k=>{const[y,m]=k.split("-");return `<section class="grp"><h2><span>${MES[+m-1]} ${y}</span><span>${g[k].length}</span></h2>`+g[k].map(f=>{const d=f.data.split("-");return `<button class="it" data-id="${esc(f.id)}"${f.data<h?' style="opacity:.6"':""}><div class="dt">${+d[2]}<small>${MES[+d[1]-1]}</small></div><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.projeto].filter(Boolean).join(" · "))}</div></div><div class="r"><span class="pill">${ETAPAS[+f.etapa]}</span><span class="pill d${+f.direitos||0}">${DIR[+f.direitos||0]}</span></div></button>`}).join("")+`</section>`}).join("")
+  :`<p class="empty">Nenhum lançamento com data marcada ainda.</p>`)+`</div>`;
+}
+
+function pendencias(){
+  const ab=S.pend.filter(p=>!p.feito).sort((a,b)=>(a.prazo||"9").localeCompare(b.prazo||"9"));
+  const fe=S.pend.filter(p=>p.feito);
+  const row=p=>`<div class="pd${p.feito?" done":""}"><input type="checkbox" data-ck="${esc(p.id)}" ${p.feito?"checked":""} ${S.canEdit?"":"disabled"} aria-label="Concluída"><div><div class="t">${esc(p.texto)}</div><div class="m" style="color:var(--mut);font-size:14px">${esc([p.area,p.prazo&&("até "+fmt(p.prazo))].filter(Boolean).join(" · "))}</div></div><button class="x ed" data-rm="${esc(p.id)}" aria-label="Excluir pendência">✕</button></div>`;
+  return `<form class="bar ed" id="pform"><input id="pTexto" placeholder="Nova pendência" required aria-label="Nova pendência"><select id="pArea" aria-label="Área"><option>Direitos</option><option>ONErpm</option><option>Produção</option><option>Plataformas</option><option>Planejamento</option><option>Equipe</option></select><input id="pPrazo" type="date" aria-label="Prazo" style="flex:0 1 170px"><button class="btn pri">Adicionar</button></form>`+
+  `<section class="grp"><h2><span>Abertas</span><span>${ab.length}</span></h2>${ab.map(row).join("")||'<p class="empty">Tudo em dia.</p>'}</section>`+
+  (fe.length?`<details class="grp"><summary style="cursor:pointer;color:var(--mut);font-weight:600;padding:14px 0">Concluídas (${fe.length})</summary>${fe.map(row).join("")}</details>`:"");
+}
+
+const METS=[
+ {k:"spotify_ouvintes",g:"Streaming",n:"Spotify · ouvintes mensais"},
+ {k:"spotify_seg",g:"Streaming",n:"Spotify · seguidores"},
+ {k:"streams_mes",g:"Streaming",n:"Streams no mês (todas as plataformas)"},
+ {k:"apple_plays",g:"Streaming",n:"Apple Music · plays no mês"},
+ {k:"deezer_fas",g:"Streaming",n:"Deezer · fãs"},
+ {k:"ig_seg",g:"Instagram",n:"Instagram · seguidores"},
+ {k:"ig_alcance",g:"Instagram",n:"Instagram · alcance no mês"},
+ {k:"yt_insc",g:"YouTube",n:"YouTube · inscritos"},
+ {k:"yt_views",g:"YouTube",n:"YouTube · visualizações no mês"}];
+const mNome=k=>(METS.find(m=>m.k===k)||{n:k}).n;
+const recs=k=>S.nums.map(n=>({...n,metrica:n.metrica||"spotify_ouvintes",v:+(n.valor??n.ouvintes)})).filter(n=>n.metrica===k&&n.data).sort((a,b)=>a.data.localeCompare(b.data));
+const nf=v=>Number(v).toLocaleString("pt-BR");
+function numeros(){
+  const card=m=>{const L=recs(m.k),u=L[L.length-1],p=L[L.length-2];const d=u&&p?u.v-p.v:null;
+    return `<button class="mc${S.met===m.k?" on":""}" data-met="${m.k}"><span class="mn">${esc(m.n)}</span><b>${u?nf(u.v):"–"}</b><span class="md">${u?fmt(u.data):"sem registro"}${d!==null?` · <i class="${d>=0?"up":"dn"}">${d>=0?"+":""}${nf(d)}</i>`:""}</span></button>`};
+  const grupos=["Streaming","Instagram","YouTube"].map(g=>`<h2 class="frh">${g}</h2><div class="mg">${METS.filter(m=>m.g===g).map(card).join("")}</div>`).join("");
+  const L=recs(S.met);
+  return grupos+`<section class="det"><h2 class="frh">${esc(mNome(S.met))}<span>${L.length} registros</span></h2>`+
+  `<div class="fig"><svg id="chart" role="img" aria-label="Evolução de ${esc(mNome(S.met))}"></svg></div>`+
+  `<form class="bar ed" id="nform"><select id="nMet" aria-label="Métrica">${METS.map(m=>`<option value="${m.k}"${m.k===S.met?" selected":""}>${esc(m.n)}</option>`).join("")}</select><input id="nData" type="date" required aria-label="Data" style="flex:0 1 170px" value="${hoje()}"><input id="nOuv" type="number" min="0" placeholder="Valor" required aria-label="Valor" style="flex:0 1 140px"><input id="nNota" placeholder="Nota (ex.: depois do lançamento X)" aria-label="Nota"><button class="btn pri">Registrar</button></form>`+
+  `${L.slice().reverse().map(n=>`<div class="pd"><div><div class="t">${nf(n.v)}</div><div style="color:var(--mut);font-size:14px">${esc([fmt(n.data),n.nota].filter(Boolean).join(" · "))}</div></div><button class="x ed" data-nrm="${esc(n.id)}" aria-label="Excluir registro">✕</button></div>`).join("")||'<p class="empty">Nenhum registro desta métrica ainda.</p>'}</section>`;
+}
+
+function chart(){
+  const s=$("chart");if(!s)return;
+  const L=recs(S.met);
+  const W=s.clientWidth,H=s.clientHeight;
+  if(L.length<2){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">Registre mais uma data para ver a curva</text>`;return}
+  const t=L.map(n=>new Date(n.data+"T12:00").getTime()),v=L.map(n=>n.v);
+  const x0=Math.min(...t),x1=Math.max(...t),y1=Math.max(...v)*1.1||1,pl=16,pr=16,pt=26,pb=28;
+  const X=a=>pl+(a-x0)/(x1-x0||1)*(W-pl-pr),Y=a=>H-pb-a/y1*(H-pt-pb);
+  const d=t.map((a,i)=>(i?"L":"M")+X(a).toFixed(1)+" "+Y(v[i]).toFixed(1)).join("");
+  const lx=X(t[t.length-1]),ly=Y(v[v.length-1]);
+  s.innerHTML=`<path d="${d}" fill="none" stroke="#5BAA3C" stroke-width="3" stroke-linejoin="round"/>`+t.map((a,i)=>`<circle cx="${X(a)}" cy="${Y(v[i])}" r="4" fill="#5BAA3C"/>`).join("")+
+  `<text x="${Math.min(lx,W-pr)}" y="${Math.max(ly-10,16)}" text-anchor="end" font-size="13" font-weight="600" fill="currentColor">${nf(v[v.length-1])}</text>`+
+  (W>520?`<text x="${pl}" y="${H-8}" font-size="13" fill="currentColor" opacity=".6">${fmt(L[0].data)}</text><text x="${W-pr}" y="${H-8}" font-size="13" text-anchor="end" fill="currentColor" opacity=".6">${fmt(L[L.length-1].data)}</text>`:"");
+}
+const ro=new ResizeObserver(chart);
+
+function render(){
+  if(S.fr&&S.ok&&!S.frentes.some(f=>f.id===S.fr))S.fr="";
+  if(!(document.activeElement&&document.activeElement.id==="frIn"))frRow();
+  rule();
+  for(const a of document.querySelectorAll("#tabs a"))a.classList.toggle("on",a.dataset.v===S.view);
+  document.body.classList.toggle("ro",!S.canEdit);
+  $("tabEq").hidden=!S.isAdmin;
+  if(!S.ok)return;
+  const ae=document.activeElement,keepQ=ae&&ae.id==="q",pos=keepQ?ae.selectionStart:0;
+  $("main").innerHTML=({faixas,calendario,pendencias,numeros,equipe})[S.view]();
+  if(keepQ){const q=$("q");q.focus();q.setSelectionRange(pos,pos)}
+  if(S.view==="numeros"){ro.disconnect();ro.observe($("chart"));chart()}
+  $("projs").innerHTML=[...new Set(S.faixas.map(f=>f.projeto).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join("");
+}
+
+function route(){const h=location.hash.slice(1);S.view=(["faixas","calendario","pendencias","numeros"].includes(h)||(h==="equipe"&&S.isAdmin))?h:"faixas";render()}
+addEventListener("hashchange",route);
+
+function openSheet(f){
+  editId=f?f.id:null;delArm=false;
+  $("ftitle").textContent=f?"Editar faixa":"Nova faixa";
+  $("fFrente").innerHTML=`<option value="">Sem frente</option>`+FR().map(x=>`<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join("");
+  $("fFrente").value=f?(f.frente||""):S.fr;
+  $("fTitulo").value=f?.titulo||"";$("fProjeto").value=f?.projeto||"";$("fArtista").value=f?.artista||"";
+  $("fEtapa").value=f?+f.etapa:(S.etapa>=0?S.etapa:0);$("fDireitos").value=f?+f.direitos||0:0;
+  $("fCompositor").value=f?.compositor||"";$("fTipo").value=f?.tipo||"A confirmar";
+  $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";
+  $("fDel").style.display=f?"":"none";$("fDel").textContent="Excluir";
+  $("ftitle").textContent=S.canEdit?$("ftitle").textContent:"Faixa";
+  for(const el of $("form").querySelectorAll("input,select,textarea"))el.disabled=!S.canEdit;
+  $("sheet").classList.add("open");$("fTitulo").focus();
+}
+const close=()=>$("sheet").classList.remove("open");
+$("fCancel").onclick=close;
+$("sheet").onclick=e=>{if(e.target.id==="sheet")close()};
+addEventListener("keydown",e=>{
+  if(e.target.id==="frIn"){if(e.key==="Enter"){e.preventDefault();saveFr()}if(e.key==="Escape"){S.frEdit=null;frRow()}return}
+  if(e.key==="Escape")close()});
+document.addEventListener("focusout",e=>{if(e.target.id==="frIn")setTimeout(()=>{if(S.frEdit)saveFr()},0)});
+$("form").onsubmit=async e=>{
+  e.preventDefault();if(!db||!S.canEdit)return;
+  const id=editId||nid(),old=S.faixas.find(f=>f.id===id);
+  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),criado:old?.criado||Date.now()};
+  close();
+  try{await db.doc("faixas/"+id).set(data)}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
+};
+$("fDel").onclick=async()=>{
+  if(!S.canEdit)return;
+  if(!delArm){delArm=true;$("fDel").textContent="Toque de novo para excluir";return}
+  const id=editId;close();try{await db.doc("faixas/"+id).delete()}catch(err){}
+};
+
+document.addEventListener("click",async e=>{
+  const mc=e.target.closest("[data-met]");
+  if(mc){S.met=mc.dataset.met;render();return}
+  const fb=e.target.closest("[data-fr]");
+  if(fb){S.fr=fb.dataset.fr;S.etapa=-1;try{localStorage.setItem("selo-frente",S.fr)}catch(x){}render();return}
+  if(e.target.closest("[data-frnew]")&&S.canEdit){S.frEdit="new";frRow();return}
+  if(e.target.closest("[data-frren]")&&S.canEdit){S.frEdit=S.fr;frRow();return}
+  const st=e.target.closest(".st");
+  if(st){const i=+st.dataset.e;S.etapa=S.etapa===i?-1:i;if(S.view!=="faixas")location.hash="faixas";render();return}
+  if(e.target.id==="clr"){S.etapa=-1;render();return}
+  if(e.target.id==="add"){openSheet(null);return}
+  const it=e.target.closest(".it");
+  if(it){openSheet(S.faixas.find(f=>f.id===it.dataset.id));return}
+  const rm=e.target.closest("[data-rm]");
+  if(rm&&db&&S.canEdit){await db.doc("pend/"+rm.dataset.rm).delete().catch(()=>{});return}
+  const nr=e.target.closest("[data-nrm]");
+  if(nr&&db&&S.canEdit){await db.doc("nums/"+nr.dataset.nrm).delete().catch(()=>{});return}
+});
+document.addEventListener("change",async e=>{
+  const id=e.target.dataset?.ck;
+  if(id&&db&&S.canEdit){await db.doc("pend/"+id).update({feito:e.target.checked}).catch(()=>{})}
+});
+document.addEventListener("input",e=>{if(e.target.id==="q"){S.q=e.target.value;render()}});
+document.addEventListener("submit",async e=>{
+  if(e.target.id==="pform"){e.preventDefault();if(!db||!S.canEdit)return;
+    const d={texto:$("pTexto").value.trim(),area:$("pArea").value,prazo:$("pPrazo").value,feito:false,criado:Date.now()};
+    if(d.texto)await db.doc("pend/"+nid()).set(d).catch(()=>{})}
+  if(e.target.id==="nform"){e.preventDefault();if(!db||!S.canEdit)return;
+    const d={metrica:$("nMet").value,data:$("nData").value,valor:+$("nOuv").value,nota:$("nNota").value.trim()};S.met=d.metrica;
+    if(d.data)await db.doc("nums/"+nid()).set(d).catch(()=>{})}
+});
+
+
+// ---------- Equipe (só a Janaine) ----------
+const ROLE = { editor: "Editora", leitor: "Só leitura" };
+function equipe() {
+  const ok = new Set(S.allowed.map(a => a.id));
+  const ped = S.users.filter(u => u.status === "pending" && !ok.has((u.email || "").toLowerCase()));
+  const imp = S.faixas.length === 0 ? `<div class="note"><b>Banco vazio.</b> Importe as faixas, frentes, pendências e números do app de teste. O arquivo fica com você, não no GitHub.<div class="acts"><label class="btn pri" style="display:inline-flex;align-items:center">Escolher o arquivo dados-iniciais.json<input type="file" id="impFile" accept="application/json,.json" hidden></label></div></div>` : "";
+  return imp +
+  `<h2 class="frh">Pedidos de acesso<span>${ped.length}</span></h2>` +
+  (ped.map(u => `<div class="pd"><div><div class="t">${esc(u.email)}</div><div class="acts"><button class="btn pri" data-a="liberar" data-r="editor" data-em="${esc(u.email)}" data-uid="${esc(u.id)}">Liberar para editar</button><button class="btn" data-a="liberar" data-r="leitor" data-em="${esc(u.email)}" data-uid="${esc(u.id)}">Só leitura</button><button class="btn" data-a="recusar" data-uid="${esc(u.id)}">Recusar</button></div></div></div>`).join("") || `<p class="empty">Nenhum pedido esperando. Quem criar conta no app aparece aqui.</p>`) +
+  `<h2 class="frh">Equipe<span>${S.allowed.length}</span></h2>` +
+  S.allowed.slice().sort((a, b) => a.id.localeCompare(b.id)).map(a => `<div class="pd"><div><div class="t">${esc(a.id)}</div></div>${a.id === ADMIN_EMAIL ? `<span class="pill">Administradora</span>` : `<select data-a="papel" data-em="${esc(a.id)}" aria-label="Acesso de ${esc(a.id)}" class="sel">${Object.keys(ROLE).map(r => `<option value="${r}"${a.role === r ? " selected" : ""}>${ROLE[r]}</option>`).join("")}</select><button class="x" data-a="remover" data-em="${esc(a.id)}" aria-label="Remover ${esc(a.id)}">✕</button>`}</div>`).join("") +
+  `<h2 class="frh">Adicionar pessoas</h2><p style="color:var(--mut);margin:8px 0">Cole um ou mais e-mails. Quando a pessoa criar a conta com esse e-mail, entra direto.</p>
+  <form class="bar" id="eqform"><textarea id="eqEm" rows="2" placeholder="email@exemplo.com, outro@exemplo.com" aria-label="E-mails" style="flex:1 1 100%;min-height:60px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px"></textarea><select id="eqR" aria-label="Acesso"><option value="editor">Editora</option><option value="leitor" selected>Só leitura</option></select><button class="btn pri">Adicionar</button></form>`;
+}
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-a]"); if (!b || !S.isAdmin || b.tagName === "SELECT") return;
+  const a = b.dataset.a;
+  try {
+    if (a === "liberar") { await setDoc(doc(fs, "allowed", b.dataset.em.toLowerCase()), { role: b.dataset.r, addedAt: serverTimestamp() }); await updateDoc(doc(fs, "users", b.dataset.uid), { status: "active" }); }
+    if (a === "recusar") await updateDoc(doc(fs, "users", b.dataset.uid), { status: "blocked" });
+    if (a === "remover") { if (b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = "Remover?"; return; } await deleteDoc(doc(fs, "allowed", b.dataset.em)); }
+  } catch (err) { toast("Não deu certo: " + (err.code || err.message)); }
+});
+document.addEventListener("change", async e => {
+  if (e.target.dataset?.a === "papel" && S.isAdmin) await updateDoc(doc(fs, "allowed", e.target.dataset.em), { role: e.target.value }).catch(err => toast("Não deu certo: " + err.code));
+});
+document.addEventListener("submit", async e => {
+  if (e.target.id !== "eqform") return; e.preventDefault(); if (!S.isAdmin) return;
+  const list = [...new Set(($("eqEm").value.match(/[^\s,;<>]+@[^\s,;<>]+\.[^\s,;<>]+/g) || []).map(x => x.toLowerCase()))];
+  if (!list.length) return toast("Nenhum e-mail encontrado.");
+  for (const em of list) await setDoc(doc(fs, "allowed", em), { role: $("eqR").value, addedAt: serverTimestamp() }, { merge: true });
+  toast(list.length + (list.length === 1 ? " pessoa adicionada." : " pessoas adicionadas."));
+});
+
+document.addEventListener("change", async e => {
+  if (e.target.id !== "impFile" || !S.isAdmin) return; const f = e.target.files[0]; if (!f) return;
+  try { await importar(JSON.parse(await f.text())); } catch (err) { toast("Não consegui importar: " + (err.code || err.message)); }
+});
+async function importar(d) {
+  const ops = [];
+  for (const col of ["frentes", "faixas", "pend", "nums"]) for (const [id, v] of Object.entries(d[col] || {})) ops.push([col, id, v]);
+  for (let i = 0; i < ops.length; i += 400) {
+    const bt = writeBatch(fs);
+    ops.slice(i, i + 400).forEach(([c, id, v]) => bt.set(doc(fs, c, id), v));
+    await bt.commit();
+  }
+  toast(ops.length + " registros importados.");
+}
+
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 3500); }
+
+// ---------- Entrada ----------
+const ERR = { "auth/invalid-credential": "E-mail ou senha não conferem.", "auth/wrong-password": "Senha incorreta.", "auth/user-not-found": "Não há conta com esse e-mail. Use Criar conta.",
+  "auth/email-already-in-use": "Esse e-mail já tem conta. Use Entrar.", "auth/weak-password": "A senha precisa ter pelo menos 6 caracteres.", "auth/invalid-email": "Confira o e-mail.",
+  "auth/too-many-requests": "Muitas tentativas. Espere um pouco e tente de novo.", "auth/unauthorized-domain": "Este endereço não está autorizado no Firebase. Avise a Janaine.",
+  "auth/operation-not-allowed": "O login por e-mail está desligado no Firebase. Avise a Janaine." };
+function tela(html) { document.body.classList.add("out"); $("main").innerHTML = `<div class="gate">${html}</div>`; }
+function telaEntrar(msg) {
+  tela(`<h2>Entrar no app do selo</h2><p>Use o seu e-mail. No primeiro acesso, toque em Criar conta.</p>
+  <form id="login"><div class="f"><label for="lEm">E-mail</label><input id="lEm" type="email" autocomplete="email" required></div>
+  <div class="f"><label for="lPw">Senha</label><input id="lPw" type="password" autocomplete="current-password" minlength="6" required></div>
+  <p class="err" id="lErr">${esc(msg || "")}</p>
+  <div class="acts"><button class="btn pri" data-l="in">Entrar</button><button class="btn" data-l="up">Criar conta</button><button class="btn" type="button" data-l="reset">Esqueci a senha</button></div></form>`);
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-l]"); if (!b) return;
+  const em = ($("lEm")?.value || "").trim().toLowerCase(), pw = $("lPw")?.value || "";
+  const err = t => { const el = $("lErr"); if (el) el.textContent = t; };
+  if (b.dataset.l === "reset") { e.preventDefault(); if (!em) return err("Digite seu e-mail primeiro."); try { await sendPasswordResetEmail(auth, em); err("Enviamos um e-mail para criar uma nova senha."); } catch (x) { err(ERR[x.code] || x.code); } return; }
+  if (b.dataset.l === "in" || b.dataset.l === "up") {
+    e.preventDefault(); if (!em || pw.length < 6) return err("Preencha o e-mail e uma senha de pelo menos 6 caracteres.");
+    try { b.dataset.l === "up" ? await createUserWithEmailAndPassword(auth, em, pw) : await signInWithEmailAndPassword(auth, em, pw); } catch (x) { err(ERR[x.code] || x.code); }
+  }
+  if (b.dataset.l === "out") await signOut(auth);
+  if (b.dataset.l === "verify") { await sendEmailVerification(auth.currentUser); toast("E-mail de confirmação enviado."); }
+  if (b.dataset.l === "verified") { await auth.currentUser.reload(); await auth.currentUser.getIdToken(true); entrar(auth.currentUser); }
+});
+
+let subs = [];
+const pararDados = () => { subs.forEach(u => u()); subs = []; };
+async function entrar(user) {
+  pararDados(); S.ok = false;
+  const em = (user.email || "").toLowerCase();
+  if (em === ADMIN_EMAIL && !user.emailVerified) return tela(`<h2>Confirme o seu e-mail</h2><p>Para abrir o painel da equipe, confirme ${esc(em)}.</p><div class="acts"><button class="btn pri" data-l="verify">Enviar confirmação</button><button class="btn" data-l="verified">Já confirmei</button><button class="btn" data-l="out">Sair</button></div>`);
+  S.isAdmin = em === ADMIN_EMAIL;
+  let role = null;
+  try {
+    if (S.isAdmin) await setDoc(doc(fs, "allowed", em), { role: "editor" }, { merge: true });
+    const a = await getDoc(doc(fs, "allowed", em)); role = a.exists() ? a.data().role : null;
+    const u = await getDoc(doc(fs, "users", user.uid));
+    if (!u.exists()) await setDoc(doc(fs, "users", user.uid), { email: em, status: role ? "active" : "pending", createdAt: serverTimestamp() });
+  } catch (x) { return tela(`<h2>Não consegui abrir</h2><p>${esc(x.code || x.message)}</p><div class="acts"><button class="btn" data-l="out">Sair</button></div>`); }
+  if (!role) return tela(`<h2>Pedido enviado</h2><p>Sua conta (${esc(em)}) está esperando a liberação da Janaine. Assim que ela liberar, é só abrir o app de novo.</p><div class="acts"><button class="btn pri" onclick="location.reload()">Já fui liberada</button><button class="btn" data-l="out">Sair</button></div>`);
+  S.canEdit = S.isAdmin || role === "editor";
+  document.body.classList.remove("out");
+  $("quem").textContent = em + (S.canEdit ? "" : " · só leitura");
+  $("main").innerHTML = `<p class="empty">Abrindo os dados do selo…</p>`;
+  let got = 0; const ready = () => { if (++got >= 4) S.ok = true; render(); };
+  const sub = (col, key) => { let first = true; subs.push(onSnapshot(collection(fs, col), s => { S[key] = s.docs.map(d => ({ id: d.id, ...d.data() })); if (first) { first = false; ready(); } else render(); }, () => { if (first) { first = false; ready(); } })); };
+  sub("faixas", "faixas"); sub("pend", "pend"); sub("nums", "nums"); sub("frentes", "frentes");
+  if (S.isAdmin) {
+    subs.push(onSnapshot(collection(fs, "users"), s => { S.users = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "equipe") render(); }));
+    subs.push(onSnapshot(collection(fs, "allowed"), s => { S.allowed = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "equipe") render(); }));
+  }
+  route();
+}
+onAuthStateChanged(auth, u => { if (u) entrar(u); else { pararDados(); S.ok = false; S.isAdmin = false; S.canEdit = false; telaEntrar(); } });
