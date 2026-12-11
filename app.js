@@ -705,16 +705,24 @@ document.addEventListener("click", async e => {
 // ---------- Relatório mensal da ONErpm (Excel "Detalhado", aba Masters) ----------
 const LOJA = s => { const n = norm(s); return /spotify/.test(n) ? "Spotify" : /youtube/.test(n) ? "YouTube" : /apple|itunes/.test(n) ? "Apple Music" : /deezer/.test(n) ? "Deezer" : /amazon/.test(n) ? "Amazon" : /tiktok|resso/.test(n) ? "TikTok" : /facebook|instagram|meta/.test(n) ? "Meta" : String(s || "Outras").trim() || "Outras"; };
 function streamsBox() {
-  const M = S.streams.slice().sort((a, b) => b.mes.localeCompare(a.mes)); const m = M.find(x => x.mes === S.mesSt) || M[0];
+  const M = S.streams.slice().sort((a, b) => b.mes.localeCompare(a.mes));
+  let m = M.find(x => x.mes === S.mesSt) || M[0];
+  if (S.mesSt === "*" && M.length) { // soma de todos os meses importados
+    const T = { mes: "*", total: 0, lojas: {}, faixas: {} };
+    for (const x of M) { T.total += x.total || 0; for (const [l, q] of Object.entries(x.lojas || {})) T.lojas[l] = (T.lojas[l] || 0) + q;
+      for (const [k, f] of Object.entries(x.faixas || {})) { const F = T.faixas[k] ??= { ...f, qtd: 0 }; F.qtd += f.qtd || 0; } }
+    m = T;
+  }
   const imp = S.canEdit ? `<div class="up" style="margin-top:8px"><label class="btn">Importar relatório da ONErpm<input type="file" id="oneFile" accept=".xlsx,.xls,.csv" hidden></label><span id="oneMsg" style="color:var(--mut);font-size:14px">No painel da ONErpm, na conta do selo: Accounting, Monthly Reports, formato Detailed.</span></div>` : "";
   if (!m) return `<h2 class="frh">Streams por plataforma (ONErpm)</h2>${imp || `<p class="empty">Nenhum relatório importado ainda.</p>`}`;
   const lojas = Object.entries(m.lojas || {}).sort((a, b) => b[1] - a[1]), max = lojas[0]?.[1] || 1;
-  const top = Object.values(m.faixas || {}).sort((a, b) => b.qtd - a.qtd).slice(0, 10);
+  const todasF = Object.values(m.faixas || {}).sort((a, b) => b.qtd - a.qtd);
+  const top = S.verTodasSt ? todasF : todasF.slice(0, 10);
   return `<h2 class="frh">Streams por plataforma (ONErpm)<span>${nf(m.total || 0)}</span></h2>
-  <div class="bar" style="margin-top:8px"><select id="mesSt" aria-label="Mês do relatório">${M.map(x => `<option value="${esc(x.mes)}"${x.mes === m.mes ? " selected" : ""}>${esc(mesNome(x.mes))}</option>`).join("")}</select>${S.canEdit ? `<button class="btn" data-apagast="${esc(m.mes)}" style="color:#b0263b">Apagar este mês</button><button class="btn" data-apagast="*" style="color:#b0263b">Apagar todos os relatórios</button>` : ""}</div>
-  <p style="color:var(--mut);font-size:13px;margin:4px 0 8px">${m.arquivo ? "Arquivo " + esc(m.arquivo) + " · " : ""}${m.importado ? "importado em " + fmt(isoD(new Date(m.importado))) : ""}</p>
+  <div class="bar" style="margin-top:8px"><select id="mesSt" aria-label="Mês do relatório">${M.length > 1 ? `<option value="*"${m.mes === "*" ? " selected" : ""}>Todos os meses (${M.length})</option>` : ""}${M.map(x => `<option value="${esc(x.mes)}"${x.mes === m.mes ? " selected" : ""}>${esc(mesNome(x.mes))}</option>`).join("")}</select>${S.canEdit ? `<button class="btn" data-apagast="${esc(m.mes)}" style="color:#b0263b${m.mes === "*" ? ";display:none" : ""}">Apagar este mês</button><button class="btn" data-apagast="*" style="color:#b0263b">Apagar todos os relatórios</button>` : ""}</div>
+  <p style="color:var(--mut);font-size:13px;margin:4px 0 8px">${m.mes === "*" ? "Soma dos meses importados. " : ""}${m.arquivo ? "Arquivo " + esc(m.arquivo) + " · " : ""}${m.importado ? "importado em " + fmt(isoD(new Date(m.importado))) : ""}</p>
   ${lojas.map(([l, q]) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}</span><b>${nf(q)}</b></div><div style="height:10px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / max * 100).toFixed(1)}%;background:var(--ocre);border-radius:6px"></div></div></div>`).join("")}
-  <p style="color:var(--mut);margin:14px 0 4px;font-weight:600">Faixas mais ouvidas no mês</p>${top.map((x, i) => `<div class="pd"><div style="width:26px;color:var(--mut)">${i + 1}</div><div style="flex:1"><div class="t">${esc(x.titulo)}</div><div style="color:var(--mut);font-size:13px">${esc(x.artista || "")}</div></div><b>${nf(x.qtd)}</b></div>`).join("")}${imp}`;
+  <p style="color:var(--mut);margin:14px 0 4px;font-weight:600">${m.mes === "*" ? "Faixas mais ouvidas no período" : "Faixas mais ouvidas no mês"} (${todasF.length})</p>${top.map((x, i) => `<div class="pd"><div style="width:26px;color:var(--mut)">${i + 1}</div><div style="flex:1"><div class="t">${esc(x.titulo)}</div><div style="color:var(--mut);font-size:13px">${esc(x.artista || "")}</div></div><b>${nf(x.qtd)}</b></div>`).join("")}${todasF.length > 10 ? `<div class="acts" style="margin:8px 0"><button class="btn" id="verTodasSt">${S.verTodasSt ? "Mostrar só as 10 primeiras" : "Ver todas as " + todasF.length + " faixas"}</button></div>` : ""}${imp}`;
 }
 const mesNome = k => { const [y, mm] = String(k).split("-"); return (["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"][+mm - 1] || k) + " de " + y; };
 function mesDe(v) {
@@ -979,3 +987,5 @@ document.addEventListener("click", async e => {
     toast(todos ? "Todos os relatórios da ONErpm foram apagados." : mesNome(meses[0]) + " apagado.");
   } catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
 });
+
+document.addEventListener("click", e => { if (e.target.id === "verTodasSt") { S.verTodasSt = !S.verTodasSt; render(); } });
