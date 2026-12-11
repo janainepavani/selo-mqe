@@ -68,6 +68,7 @@ button{cursor:pointer}
 <nav class="tabs wrap" id="tabs">
   <a href="#faixas" data-v="faixas">Faixas</a>
   <a href="#catalogo" data-v="catalogo">Catálogo</a>
+  <a href="#videos" data-v="videos">Vídeos</a>
   <a href="#calendario" data-v="calendario">Calendário</a>
   <a href="#pendencias" data-v="pendencias">Pendências</a>
   <a href="#diario" data-v="diario">Diário</a>
@@ -128,6 +129,9 @@ body.parc .fr,body.parc .rule{display:none}
 body.parc .tabs a:not([data-v=catalogo]):not([data-v=numeros]){display:none}
 #ver .pane{max-width:640px}
 .apv-s{margin-top:6px}
+.yt{position:relative;aspect-ratio:16/9;margin-top:8px;border-radius:10px;overflow:hidden;background:#000}.yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vck{display:flex;flex-wrap:wrap;gap:4px 16px}.vck .chk{margin:0}
+.au select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;width:100%}
 body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
 .rel-cab{display:flex;gap:18px;align-items:center;background:#163828;color:#fff;border-radius:14px;padding:18px 22px}
 .rel-cab img{height:54px;width:auto}.rel-t{font-size:24px;font-weight:700;line-height:1.1}
@@ -203,6 +207,7 @@ body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
   <label class="chk"><input type="checkbox" id="fVitrine"> Mostrar para a ONErpm (as lançadas já aparecem sempre)</label>
   <div class="f"><label for="fNotas">Notas</label><textarea id="fNotas"></textarea></div>
   <div class="f"><label>Áudios</label><div id="arq"></div></div>
+  <div class="f"><label>Vídeos</label><div id="fVid"></div></div>
   <div class="f"><label for="fDrive">Link da pasta no Drive</label><input id="fDrive" type="url" placeholder="https://drive.google.com/…"><a id="fDriveA" class="lnk" target="_blank" rel="noopener" hidden>Abrir no Drive</a></div>
   <div class="f"><label>Temas</label><div class="tm" id="fTemas"></div><span id="tmMsg" style="color:var(--mid);font-size:14px"></span></div>
   <div class="f"><label for="fLetra">Letra</label><textarea id="fLetra" class="letra" placeholder="Cole a letra oficial ou transcreva o áudio"></textarea><div id="trBox"></div></div>

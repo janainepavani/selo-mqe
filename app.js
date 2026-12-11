@@ -184,13 +184,13 @@ function render(){
   badgeEq();
   if(!S.ok)return;
   const ae=document.activeElement,keepQ=ae&&ae.id==="q",pos=keepQ?ae.selectionStart:0;
-  $("main").innerHTML=({faixas,calendario,pendencias,numeros,equipe,diario,catalogo,relatorio})[S.view]();
+  $("main").innerHTML=({faixas,calendario,pendencias,numeros,equipe,diario,catalogo,relatorio,videos})[S.view]();
   if(keepQ){const q=$("q");q.focus();q.setSelectionRange(pos,pos)}
   if(S.view==="numeros"){ro.disconnect();ro.observe($("chart"));chart()}
   $("projs").innerHTML=[...new Set(S.faixas.map(f=>f.projeto).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join("");
 }
 
-function route(){const h=location.hash.slice(1);if(S.parceiro){S.view=h==="numeros"?"numeros":"catalogo";render();return}S.view=(["faixas","catalogo","calendario","pendencias","numeros","diario","relatorio"].includes(h)||(h==="equipe"&&S.isAdmin))?h:"faixas";render()}
+function route(){const h=location.hash.slice(1);if(S.parceiro){S.view=h==="numeros"?"numeros":"catalogo";render();return}S.view=(["faixas","catalogo","videos","calendario","pendencias","numeros","diario","relatorio"].includes(h)||(h==="equipe"&&S.isAdmin))?h:"faixas";render()}
 addEventListener("hashchange",route);
 
 function openSheet(f){
@@ -203,7 +203,7 @@ function openSheet(f){
   $("fCompositor").value=f?.compositor||"";$("fTipo").value=f?.tipo||"A confirmar";
   $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";$("fIsrc").value=f?.isrc||"";$("fVitrine").checked=!!f?.vitrine;$("fLink").value=f?.link||"";
   $("fLetra").value=f?.letra||"";$("fDrive").value=f?.drive||"";fTemas=(f?.temas||[]).slice();fTemasOff=[];if($("tmMsg"))$("tmMsg").textContent="";
-  setDrive();renderTemas();renderArq(f);renderTr();$("fFicha").value=f?.ficha||"";renderApv(f);if(f)marcarVisto(f.id);
+  fVideos=JSON.parse(JSON.stringify(f?.videos||[]));renderVid();setDrive();renderTemas();renderArq(f);renderTr();$("fFicha").value=f?.ficha||"";renderApv(f);if(f)marcarVisto(f.id);
   $("fDel").style.display=f?"":"none";$("fDel").textContent="Excluir";
   $("ftitle").textContent=S.canEdit?$("ftitle").textContent:"Faixa";
   for(const el of $("form").querySelectorAll("input,select,textarea"))el.disabled=!S.canEdit;
@@ -219,9 +219,9 @@ document.addEventListener("focusout",e=>{if(e.target.id==="frIn")setTimeout(()=>
 $("form").onsubmit=async e=>{
   e.preventDefault();if(!db||!S.canEdit)return;
   const id=editId||nid(),old=S.faixas.find(f=>f.id===id);
-  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),letra:$("fLetra").value.trim(),ficha:$("fFicha").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",vitrine:$("fVitrine").checked,plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now()};
+  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),videos:fVideos.filter(v=>v.yt||v.onde||v.tipo).map(v=>({tipo:v.tipo||"Clipe oficial",yt:/^https:\/\//.test(v.yt||"")?v.yt.trim():"",onde:(v.onde||"").trim(),pub:!!v.pub,cid:!!v.cid,spot:!!v.spot})),letra:$("fLetra").value.trim(),ficha:$("fFicha").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",vitrine:$("fVitrine").checked,plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now()};
   close();
-  try{await db.doc("faixas/"+id).set(data);pubVitrine(id,data);if(!old)logAuto("Nova faixa: "+data.titulo+(data.projeto?" ("+data.projeto+")":""));else if(+old.etapa!==data.etapa)logAuto(data.titulo+" passou para "+ETAPAS[data.etapa]+".");else if(+old.direitos!==data.direitos)logAuto(data.titulo+": direitos agora "+DIR[data.direitos].toLowerCase()+".")}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
+  try{await db.doc("faixas/"+id).set(data);pubVitrine(id,data);if(old&&(data.videos||[]).length>(old.videos||[]).length)logAuto("Vídeo registrado: "+data.titulo+".");if(!old)logAuto("Nova faixa: "+data.titulo+(data.projeto?" ("+data.projeto+")":""));else if(+old.etapa!==data.etapa)logAuto(data.titulo+" passou para "+ETAPAS[data.etapa]+".");else if(+old.direitos!==data.direitos)logAuto(data.titulo+": direitos agora "+DIR[data.direitos].toLowerCase()+".")}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
 };
 $("fDel").onclick=async()=>{
   if(!S.canEdit)return;
@@ -822,7 +822,8 @@ function pubVitrine(id, f) {
   if (!(+f.etapa === 5 || f.vitrine)) return deleteDoc(doc(fs, "vitrine", id)).catch(() => {});
   const v = { titulo: f.titulo || "", artista: f.artista || "", compositor: f.compositor || "", data: f.data || "", isrc: f.isrc || "", link: f.link || "",
     temas: f.temas || [], letra: f.letra || "", etapa: +f.etapa || 0, plays: f.plays ?? null, playsData: f.playsData || "",
-    arquivos: (f.arquivos || []).filter(a => a.tipo === "ouvir").map(a => ({ nome: a.nome, tipo: a.tipo, url: a.url })) };
+    arquivos: (f.arquivos || []).filter(a => a.tipo === "ouvir").map(a => ({ nome: a.nome, tipo: a.tipo, url: a.url })),
+    videos: (f.videos || []).filter(v => v.yt && v.pub).map(v => ({ tipo: v.tipo, yt: v.yt, cid: !!v.cid, spot: !!v.spot })) };
   return setDoc(doc(fs, "vitrine", id), v).catch(() => {});
 }
 async function syncVitrine() { for (const f of S.faixas) await pubVitrine(f.id, f); }
@@ -833,6 +834,7 @@ function openVer(id) {
   ${au.map(a => `<div class="au"><div class="h"><b>${esc(a.nome)}</b></div><audio controls controlsList="nodownload" oncontextmenu="return false" preload="none" src="${esc(a.url)}"></audio></div>`).join("") || `<p style="color:var(--mut)">Áudio ainda não disponível.</p>`}
   ${(f.temas || []).length ? `<div class="f"><label>Temas</label><div class="tm">${f.temas.map(t => `<button type="button" class="on" disabled>${esc(t)}</button>`).join("")}</div></div>` : ""}
   ${f.link ? `<p><a class="lnk" href="${esc(f.link)}" target="_blank" rel="noopener">Abrir na plataforma</a></p>` : ""}
+  ${(f.videos || []).map(v => ytId(v.yt) ? `<div class="au"><div class="h"><b>${esc(v.tipo)}</b></div><div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${ytId(v.yt)}" title="${esc(v.tipo)}" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div></div>` : "").join("")}
   ${(f.letra || "").trim() ? `<div class="f"><label>Letra</label><div style="white-space:pre-wrap;line-height:1.6">${esc(f.letra)}</div></div>` : ""}
   <div class="acts"><button class="btn pri" type="button" data-fechaver>Fechar</button></div></div>`;
   $("ver").classList.add("open");
@@ -922,3 +924,44 @@ async function modoAprovar() {
   });
 }
 if (TOK) modoAprovar();
+
+
+// ---------- Vídeos: clipes, ao vivo, sessões, cortes e Canvas (só links, nada de arquivo pesado no app) ----------
+const VTIPOS = ["Clipe oficial", "Ao vivo / programa de TV", "Sessão de estúdio", "Lyric video", "Corte para redes", "Canvas (Spotify)"];
+let fVideos = [];
+function ytId(u) { const m = String(u || "").match(/(?:youtu\.be\/|v=|\/shorts\/|\/live\/|\/embed\/)([\w-]{11})/); return m ? m[1] : ""; }
+function renderVid() {
+  const el = $("fVid"); if (!el) return; const ro = S.canEdit ? "" : "disabled";
+  el.innerHTML = fVideos.map((v, i) => `<div class="au"><div class="two">
+    <div class="f"><label for="vt${i}">Tipo</label><select id="vt${i}" data-v="tipo" data-i="${i}" ${ro}>${VTIPOS.map(t => `<option${(v.tipo || VTIPOS[0]) === t ? " selected" : ""}>${t}</option>`).join("")}</select></div>
+    <div class="f"><label for="vy${i}">Link do YouTube</label><input id="vy${i}" type="url" data-v="yt" data-i="${i}" value="${esc(v.yt || "")}" placeholder="https://youtu.be/…" ${ro}></div></div>
+    <div class="f"><label for="vo${i}">Onde está o arquivo original</label><input id="vo${i}" data-v="onde" data-i="${i}" value="${esc(v.onde || "")}" placeholder="Link do Drive ou servidor da TV, pasta…" ${ro}></div>
+    <div class="vck"><label class="chk"><input type="checkbox" data-v="pub" data-i="${i}" ${v.pub ? "checked" : ""} ${ro}> Público no YouTube</label><label class="chk"><input type="checkbox" data-v="cid" data-i="${i}" ${v.cid ? "checked" : ""} ${ro}> Content ID (ONErpm)</label><label class="chk"><input type="checkbox" data-v="spot" data-i="${i}" ${v.spot ? "checked" : ""} ${ro}> No Spotify</label></div>
+    ${ytId(v.yt) ? `<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${ytId(v.yt)}" title="Vídeo" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : ""}
+    ${S.canEdit ? `<div class="acts"><button type="button" class="btn" data-vrm="${i}" style="color:#b0263b">Tirar este vídeo</button></div>` : ""}</div>`).join("") +
+    (S.canEdit ? `<button type="button" class="btn" id="vAdd">Adicionar vídeo</button>` : fVideos.length ? "" : `<p style="color:var(--mut);margin:0;font-size:14px">Nenhum vídeo registrado.</p>`);
+}
+document.addEventListener("input", e => { const i = e.target.dataset?.i, k = e.target.dataset?.v; if (i === undefined || !k || !fVideos[+i] || e.target.type === "checkbox") return; fVideos[+i][k] = e.target.value; });
+document.addEventListener("change", e => {
+  const i = e.target.dataset?.i, k = e.target.dataset?.v; if (i === undefined || !k || !fVideos[+i]) return;
+  fVideos[+i][k] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+  if (k === "yt" || k === "tipo") renderVid();
+});
+document.addEventListener("click", e => {
+  if (e.target.id === "vAdd" && S.canEdit) { fVideos.push({ tipo: VTIPOS[0], yt: "", onde: "", pub: false, cid: false, spot: false }); renderVid(); $("vy" + (fVideos.length - 1))?.focus(); }
+  const r = e.target.closest("[data-vrm]"); if (r && S.canEdit) { fVideos.splice(+r.dataset.vrm, 1); renderVid(); }
+  const fl = e.target.closest("[data-vf]"); if (fl) { S.vf = fl.dataset.vf; render(); }
+});
+const VFILTROS = { todos: "Todos", semyt: "Fora do YouTube", semcid: "Sem Content ID", semspot: "Fora do Spotify", semvideo: "Faixas lançadas sem vídeo" };
+function videos() {
+  const V = S.faixas.flatMap(f => (f.videos || []).map(v => ({ ...v, f })));
+  const n = { total: V.length, yt: V.filter(v => v.pub).length, cid: V.filter(v => v.cid).length, spot: V.filter(v => v.spot).length };
+  const semVideo = S.faixas.filter(f => +f.etapa === 5 && !(f.videos || []).length);
+  const vf = S.vf || "todos";
+  const L = vf === "semyt" ? V.filter(v => !v.pub) : vf === "semcid" ? V.filter(v => !v.cid && v.tipo !== "Canvas (Spotify)") : vf === "semspot" ? V.filter(v => !v.spot) : V;
+  return `<div class="rel-kpi"><div><b>${n.total}</b><span>vídeos registrados</span></div><div><b>${n.yt}</b><span>públicos no YouTube</span></div><div><b>${n.cid}</b><span>com Content ID</span></div><div><b>${n.spot}</b><span>no Spotify</span></div></div>
+  <div class="tm" style="margin-bottom:10px">${Object.entries(VFILTROS).map(([k, t]) => `<button type="button" data-vf="${k}" class="${vf === k ? "on" : ""}">${t}${k === "semvideo" ? " (" + semVideo.length + ")" : ""}</button>`).join("")}</div>
+  <p style="color:var(--mut);margin:0 0 8px">Os vídeos entram pela faixa: abra a faixa e use Adicionar vídeo. Os arquivos ficam onde estão (Drive ou servidor da TV); aqui guardamos o link e o andamento.</p>` +
+  (vf === "semvideo" ? (semVideo.map(f => `<button class="it" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc(f.artista || "")}</div></div></button>`).join("") || `<p class="empty">Todas as faixas lançadas têm vídeo registrado.</p>`) :
+  (L.map(v => `<button class="it" data-id="${esc(v.f.id)}"><div><div class="t">${esc(v.f.titulo)}</div><div class="m">${esc([v.tipo, v.f.artista].filter(Boolean).join(" · "))}</div><div class="tg">${esc([v.pub ? "YouTube" : v.yt ? "YouTube não listado" : "Não publicado", v.cid ? "Content ID" : "", v.spot ? "Spotify" : ""].filter(Boolean).join(" · "))}</div></div></button>`).join("") || `<p class="empty">Nenhum vídeo ${vf === "todos" ? "registrado ainda" : "nesse filtro"}.</p>`));
+}
