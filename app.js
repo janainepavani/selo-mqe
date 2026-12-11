@@ -712,7 +712,7 @@ document.addEventListener("click", async e => {
 });
 
 // ---------- Relatório mensal da ONErpm (Excel "Detalhado", aba Masters) ----------
-const LOJA = s => { const n = norm(s); return /spotify/.test(n) ? "Spotify" : /youtube/.test(n) ? "YouTube" : /apple|itunes/.test(n) ? "Apple Music" : /deezer/.test(n) ? "Deezer" : /amazon/.test(n) ? "Amazon Music" : /claro/.test(n) ? "Claro Música" : /tiktok|resso/.test(n) ? "TikTok" : /facebook|instagram|meta/.test(n) ? "Facebook e Instagram" : /snapchat/.test(n) ? "Snapchat" : String(s || "Outras").trim() || "Outras"; };
+const LOJA = s => { const n = norm(s); return /spotify/.test(n) ? "Spotify" : /youtube.*premium/.test(n) ? "YouTube Premium" : /youtube/.test(n) ? "YouTube (com anúncios)" : /apple|itunes/.test(n) ? "Apple Music" : /deezer/.test(n) ? "Deezer" : /amazon/.test(n) ? "Amazon Music" : /claro/.test(n) ? "Claro Música" : /tiktok|resso/.test(n) ? "TikTok" : /facebook|instagram|meta/.test(n) ? "Facebook e Instagram" : /snapchat/.test(n) ? "Snapchat" : String(s || "Outras").trim() || "Outras"; };
 // Redes sociais: a música usada em vídeos (Reels, Stories, TikTok). Contado à parte dos streams de música.
 const REDE = l => ["Facebook e Instagram", "TikTok", "Snapchat"].includes(l);
 function streamsBox() {
@@ -1053,7 +1053,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "11/12 13h55";
+const VERSAO = "11/12 14h00";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
