@@ -12,9 +12,9 @@ service firebase.storage {
     function role() { return firestore.get(allowedPath()).data.role; }
     function isTeam() { return isAdmin() || (isMember() && role() in ['editor', 'leitor']); }
 
-    // faixas/{id}/{tipo}/{arquivo}, tipo = ouvir | master | outro. A ONErpm só lê "ouvir".
+    // faixas/{id}/{tipo}/{arquivo}, tipo = ouvir | master | outro. A ONErpm ouve "ouvir" e "master" (sem botão de baixar).
     match /faixas/{id}/{tipo}/{file} {
-      allow read: if isTeam() || (isMember() && role() == 'parceiro' && tipo == 'ouvir');
+      allow read: if isTeam() || (isMember() && role() == 'parceiro' && tipo in ['ouvir', 'master']);
       allow create: if isEditor() && request.resource.size < 500 * 1024 * 1024;
       allow delete: if isEditor();
     }

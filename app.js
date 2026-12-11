@@ -285,7 +285,7 @@ function equipe() {
   ativos.map(a => { const u = porEmail.get(a.id);
     return `<div class="pd"><div style="flex:1">${quem(u)}${esc(a.id)}${u?.org ? " · " + esc(u.org) : ""}</div><div style="color:var(--mut);font-size:13px">${u ? (tsMs(u.lastSeen) ? "último acesso em " + fmt(isoD(new Date(tsMs(u.lastSeen)))) : "ainda não entrou depois de liberado") : "ainda não criou a conta"}</div></div>${a.id === ADMIN_EMAIL ? `<span class="pill">Administradora</span>` : `<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${sel(a.id, a.role)}<button class="btn" style="color:#b0263b;min-height:36px" data-a="retirar" data-em="${esc(a.id)}" data-uid="${esc(u?.id || "")}">Retirar acesso</button></div>`}</div>`; }).join("") +
   (fora.length ? `<details class="grp"><summary style="cursor:pointer;color:var(--mut);font-weight:600;padding:14px 0">Acessos retirados ou recusados (${fora.length})</summary>${fora.map(u => `<div class="pd"><div style="flex:1">${quem(u)}${esc(u.email)}${u.org ? " · " + esc(u.org) : ""}</div><div class="acts">${lib(u)}</div></div></div>`).join("")}</details>` : "") +
-  `<p style="color:var(--mut);margin:10px 0">Editora: vê e muda tudo. Equipe, só leitura: vê tudo, sem mudar. ONErpm: vê só o catálogo, os próximos lançamentos marcados e os números, e ouve só os áudios "Para ouvir", nunca a master.</p><div class="acts"><button class="btn" data-sync>Atualizar o catálogo da ONErpm</button></div>` +
+  `<p style="color:var(--mut);margin:10px 0">Editora: vê e muda tudo. Equipe, só leitura: vê tudo, sem mudar. ONErpm: vê só o catálogo, os próximos lançamentos marcados e os números, e ouve os áudios (MP3 e master) sem poder baixar.</p><div class="acts"><button class="btn" data-sync>Atualizar o catálogo da ONErpm</button></div>` +
   `<p style="color:var(--mut);font-size:13px">Versão do app: ${VERSAO}</p>` +
   `<h2 class="frh">Liberar antes do cadastro</h2><p style="color:var(--mut);margin:8px 0">Cole um ou mais e-mails. Quando a pessoa criar a conta com esse e-mail, entra direto.</p>
   <form class="bar" id="eqform"><textarea id="eqEm" rows="2" placeholder="email@exemplo.com, outro@exemplo.com" aria-label="E-mails" style="flex:1 1 100%;min-height:60px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px"></textarea><select id="eqR" aria-label="Acesso"><option value="editor">Editora</option><option value="leitor" selected>Equipe, só leitura</option><option value="parceiro">ONErpm: catálogo e números</option></select><button class="btn pri">Adicionar</button></form>` +
@@ -430,7 +430,7 @@ $("fTemas").addEventListener("keydown", e => { if (e.target.id === "novoTema" &&
 const tam = b => b > 1e6 ? (b / 1e6).toFixed(1).replace(".", ",") + " MB" : Math.round(b / 1e3) + " KB";
 function renderArq(f) {
   const L = f?.arquivos || [];
-  const lista = L.map((a, i) => `<div class="au"><div class="h"><span><b>${esc(TIPO[a.tipo] || "Áudio")}</b> · ${esc(a.nome)} · ${tam(a.tam || 0)}</span>${S.canEdit ? `<span><button type="button" class="btn" data-tr="${i}" style="min-height:36px;padding:4px 12px">Transcrever</button><button type="button" class="x" data-rmarq="${i}" aria-label="Remover ${esc(a.nome)}">✕</button></span>` : ""}</div><audio controls controlsList="nodownload" oncontextmenu="return false" preload="none" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}"></audio></div>`).join("");
+  const lista = L.map((a, i) => `<div class="au"><div class="h"><span><b>${esc(TIPO[a.tipo] || "Áudio")}</b> · ${esc(a.nome)} · ${tam(a.tam || 0)}</span>${S.canEdit ? `<span><button type="button" class="btn" data-baixar="${i}" style="min-height:36px;padding:4px 12px">Baixar</button><button type="button" class="btn" data-tr="${i}" style="min-height:36px;padding:4px 12px">Transcrever</button><button type="button" class="x" data-rmarq="${i}" aria-label="Remover ${esc(a.nome)}">✕</button></span>` : ""}</div><audio controls ${S.canEdit ? "" : 'controlsList="nodownload" oncontextmenu="return false"'} preload="none" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}"></audio></div>`).join("");
   const up = !S.canEdit ? "" : f ? `<div class="up"><select id="upTipo" aria-label="Tipo do áudio"><option value="ouvir">Para ouvir (MP3)</option><option value="master">Master (WAV)</option><option value="outro">Outro</option></select><label class="btn">Enviar áudio<input type="file" id="upFile" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff" hidden></label><span id="upMsg" style="color:var(--mut);font-size:14px"></span></div>` : `<p style="color:var(--mut);margin:0;font-size:14px">Salve a faixa primeiro para enviar áudios.</p>`;
   $("arq").innerHTML = (lista || (S.canEdit ? "" : `<p style="color:var(--mut);margin:0;font-size:14px">Nenhum áudio ainda.</p>`)) + up;
 }
@@ -856,7 +856,7 @@ function pubVitrine(id, f) {
   if (!(+f.etapa === 5 || f.vitrine)) return deleteDoc(doc(fs, "vitrine", id)).catch(() => {});
   const v = { titulo: f.titulo || "", artista: f.artista || "", compositor: f.compositor || "", data: f.data || "", isrc: f.isrc || "", link: f.link || "",
     temas: f.temas || [], letra: f.letra || "", etapa: +f.etapa || 0, plays: f.plays ?? null, playsData: f.playsData || "",
-    arquivos: (f.arquivos || []).filter(a => a.tipo === "ouvir").map(a => ({ nome: a.nome, tipo: a.tipo, url: a.url })),
+    arquivos: (f.arquivos || []).filter(a => a.tipo === "ouvir" || a.tipo === "master").map(a => ({ nome: a.nome, tipo: a.tipo, url: a.url })),
     videos: (f.videos || []).filter(v => v.yt && v.pub).map(v => ({ tipo: v.tipo, yt: v.yt, cid: !!v.cid, spot: !!v.spot })) };
   return setDoc(doc(fs, "vitrine", id), v).catch(() => {});
 }
@@ -1053,7 +1053,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "11/12 14h05";
+const VERSAO = "11/12 14h10";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1069,3 +1069,15 @@ document.addEventListener("click", e => {
 
 document.addEventListener("change", e => { if (e.target.id === "platSt") { S.platSt = e.target.value; render(); } });
 document.addEventListener("click", e => { const b = e.target.closest("[data-platst]"); if (b) { S.platSt = S.platSt === b.dataset.platst ? "" : b.dataset.platst; render(); document.getElementById("platSt")?.scrollIntoView({ block: "center", behavior: "smooth" }); } });
+
+// Baixar o áudio (só quem edita): tenta salvar direto; se o navegador não deixar, abre o arquivo numa aba nova
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-baixar]"); if (!b || !S.canEdit || !editId) return;
+  const a = (S.faixas.find(x => x.id === editId)?.arquivos || [])[+b.dataset.baixar]; if (!a || !/^https:\/\//.test(a.url)) return;
+  const txt = b.textContent; b.textContent = "Baixando…";
+  try {
+    const r = await fetch(a.url); if (!r.ok) throw 0;
+    const url = URL.createObjectURL(await r.blob()); const l = document.createElement("a"); l.href = url; l.download = a.nome || "audio"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (x) { window.open(a.url, "_blank", "noopener"); }
+  b.textContent = txt;
+});
