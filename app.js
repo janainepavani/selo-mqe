@@ -237,6 +237,7 @@ addEventListener("hashchange",route);
 
 function openSheet(f){
   editId=f?f.id:null;delArm=false;
+  S.ecadRes=null; renderEcad(f);
   { const n=$("fNums"); if(n) n.innerHTML=f?numerosDaFaixa(f):""; if(n) n.closest(".f").hidden=!f; }
   { const b=$("fStat"); if(b){ if(!f){b.hidden=true;} else { const st=statusFaixa(f); b.hidden=false; b.className="fstat "+st.s;
     b.innerHTML=st.s==="ok"?`<b>Completa</b><span>Todos os dados principais estão preenchidos.</span>`:`<b>${st.s==="nao"?"Ainda não revisada":"Incompleta"}</b><span>Falta: ${esc(st.falta.join(", "))}.${st.s==="nao"?" Quando você salvar esta ficha, ela sai do vermelho.":""}</span>`; } } }
@@ -722,7 +723,7 @@ document.addEventListener("dragover", e => { if (S.view !== "numeros" || !S.canE
 document.addEventListener("dragleave", e => { if (e.target.id === "pDrop") e.target.classList.remove("on"); });
 document.addEventListener("drop", e => { if (S.view !== "numeros" || !S.canEdit || !temArquivo(e)) return; e.preventDefault(); $("pDrop")?.classList.remove("on");
   const f = [...e.dataTransfer.files].find(x => /^image\//.test(x.type)); if (f) { $("pDrop")?.scrollIntoView({ block: "center", behavior: "smooth" }); lerPrint(f); } else toast("Arraste uma imagem (o print da tela)."); });
-document.addEventListener("paste", e => { if (S.view !== "numeros" || !S.canEdit) return; const it = [...(e.clipboardData?.items || [])].find(x => /^image\//.test(x.type)); if (!it) return; e.preventDefault(); lerPrint(it.getAsFile()); });
+document.addEventListener("paste", e => { if (S.view !== "numeros" || !S.canEdit || $("sheet").classList.contains("open")) return; const it = [...(e.clipboardData?.items || [])].find(x => /^image\//.test(x.type)); if (!it) return; e.preventDefault(); lerPrint(it.getAsFile()); });
 document.addEventListener("click", async e => {
   if (e.target.id === "pLimpar") { S.printRes = null; render(); }
   if (e.target.id === "pSalvar" && S.canEdit && S.printRes) {
@@ -1140,7 +1141,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "16/12 11h00";
+const VERSAO = "16/12 11h30";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1677,3 +1678,71 @@ function numerosDaFaixa(f) {
   <p style="margin:6px 0 0;font-size:14px"><b>${nf(Math.round(tot))}</b> streams desde ${esc(mesNome(V[0].mes))}${redes ? ` · ${nf(Math.round(redes))} em vídeos nas redes` : ""}</p>
   <p style="margin:2px 0 0;font-size:14px;color:var(--mut)">Melhor mês: ${esc(mesNome(melhor.mes))} (${nf(Math.round(melhor.v))})${p3 ? ` · últimos 3 meses contra os 3 anteriores: ${pctTxt(pct(r3, p3))}` : ""}${lj ? `<br>${lj}` : ""}</p>`;
 }
+
+// ---------- Direitos da obra a partir do print do ECAD ----------
+function lerECAD(txt) {
+  const L = txt.split(/\n+/).map(x => x.replace(/\s+/g, " ").trim()).filter(Boolean), T = L.join("\n");
+  const iswc = (T.match(/T[-\s.]?\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s.]?\d/i) || [""])[0].toUpperCase().replace(/\s/g, "");
+  const ecad = ((T.match(/c[oó]d(?:igo)?\.?\s*(?:ecad|da obra|obra)?\s*[:\-nº°.]*\s*(\d{4,})/i) || [])[1]) || "";
+  const tit = ((T.match(/t[ií]tulo(?: da obra)?\s*[:\-]\s*(.+)/i) || [])[1] || "").trim();
+  const autores = [], editoras = [];
+  const ED = /editor|edi[cç][oõ]es|edi[cç][aã]o|publish|music(al)?\b|ltda|s\/a|\bme\b|eireli|records|produ[cç][oõ]es|subedit/i, AU = /autor|compositor|versionista|adaptador|\bca\b|\bc\/a\b|\ba\b|\bc\b/i;
+  for (const l of L) {
+    const p = (l.match(/(\d{1,3}(?:[.,]\d{1,4})?)\s*%/) || [])[1];
+    if (!p && !/autor|compositor|editor|versionista/i.test(l)) continue;
+    let nome = l.replace(/(\d{1,3}(?:[.,]\d{1,4})?)\s*%/g, "").replace(/\b\d{3,}\b/g, "").replace(/^\s*(?:autor(?:a|es)?|compositor(?:a|es)?|editor(?:a|as)?|sub-?editor(?:a)?|versionista|adaptador|titular|ca|c\/a)\s*[:\-]\s*/i, "").replace(/\s+(?:autor(?:a|es)?|compositor(?:a|es)?|editor(?:a|as)?|sub-?editor(?:a)?|versionista|adaptador|titular|ca|c\/a)\s*$/i, "").replace(/\s+(?:autor(?:a|es)?|compositor(?:a|es)?|editor(?:a|as)?|sub-?editor(?:a)?|versionista|adaptador|titular|ca|c\/a)\s*$/i, "").replace(/\b\d{3,}\b/g, "").replace(/[|:;]+/g, " ").replace(/\s+/g, " ").trim();
+    if (nome.length < 3 || /^(nome|titular|categoria|percentual)/i.test(nome)) continue;
+    const linha = nome + (p ? " (" + p.replace(".", ",") + "%)" : "");
+    if (ED.test(l)) editoras.push(linha); else if (AU.test(l) || p) autores.push(linha);
+  }
+  return { iswc, ecad, titulo: tit, autores: [...new Set(autores)].join("\n"), editoras: [...new Set(editoras)].join("\n"), texto: L.join("\n") };
+}
+function renderEcad(f) {
+  const b = $("ecadBox"); if (!b) return;
+  if (!f) { b.innerHTML = `<p class="dica">Salve a faixa primeiro para guardar os direitos da obra.</p>`; return; }
+  const d = S.ecadRes || f.obra || null, ed = S.canEdit;
+  const campo = (k, rot, v, area) => area ? `<label class="mini">${rot}</label><textarea data-ek="${k}" rows="3"${ed ? "" : " readonly"}>${esc(v || "")}</textarea>` : `<label class="mini">${rot}</label><input data-ek="${k}" value="${esc(v || "")}"${ed ? "" : " readonly"}>`;
+  const onde = d ? (d.editoras || "").trim() ? "Pedir autorização às editoras: " + d.editoras.split("\n").map(x => x.replace(/\s*\(.*\)$/, "")).join(", ") + "." : (d.autores || "").trim() ? "Sem editora no ECAD. Pedir autorização direto aos autores: " + d.autores.split("\n").map(x => x.replace(/\s*\(.*\)$/, "")).join(", ") + "." : "" : "";
+  b.innerHTML = (ed ? `<label class="drop" id="eDrop" style="margin-top:0"><b>Arraste o print do ECAD para cá</b><span>ou cole com Ctrl+V, ou toque para escolher</span><input type="file" id="eFile" accept="image/*" hidden></label><span id="eMsg" style="color:var(--mut);font-size:14px"></span>` : "") +
+    (d ? `<div class="ecad${S.ecadRes ? " novo" : ""}">${S.ecadRes ? `<p class="dica" style="margin-top:0">Confira o que o app leu e corrija se precisar. Depois toque em Salvar direitos.</p>` : ""}
+      <div class="two"><div>${campo("iswc", "ISWC", d.iswc)}</div><div>${campo("ecad", "Código ECAD da obra", d.ecad)}</div></div>
+      ${campo("autores", "Autores e compositores (um por linha, com a porcentagem)", d.autores, 1)}${campo("editoras", "Editoras (um por linha, com a porcentagem)", d.editoras, 1)}
+      ${onde ? `<p class="onde">${esc(onde)}</p>` : ""}
+      ${d.print ? `<a href="${esc(d.print)}" target="_blank" rel="noopener" style="font-size:14px">Ver o print do ECAD</a>` : ""}
+      ${ed ? `<div class="bar" style="margin-top:8px"><button type="button" class="btn pri" id="eSalva">Salvar direitos</button>${S.ecadRes ? `<button type="button" class="btn" id="eCancela">Cancelar</button>` : ""}</div>` : ""}</div>` : (ed ? "" : `<p class="dica">Ainda sem os direitos da obra.</p>`));
+}
+async function lerPrintEcad(file) {
+  if (!S.canEdit || !editId || !file || !/^image\//.test(file.type)) return;
+  const msg = t => { const el = $("eMsg"); if (el) el.textContent = t; };
+  try {
+    msg("Lendo o print do ECAD…");
+    if (!ocrP) ocrP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+    await ocrP;
+    const r = await window.Tesseract.recognize(file, "por+eng");
+    S.ecadRes = { ...lerECAD(r.data.text || ""), arquivo: file }; renderEcad(S.faixas.find(x => x.id === editId));
+    if (!S.ecadRes.autores && !S.ecadRes.editoras) msg("Não consegui separar autores e editoras. Preencha à mão nos campos abaixo.");
+  } catch (x) { ocrP = null; msg("Não consegui ler o print: " + (x.message || x)); }
+}
+document.addEventListener("change", e => { if (e.target.id === "eFile") { const f = e.target.files[0]; if (f) lerPrintEcad(f); } });
+document.addEventListener("dragover", e => { if (!$("sheet").classList.contains("open") || !e.target.closest?.("#eDrop") || !temArquivo(e)) return; e.preventDefault(); $("eDrop").classList.add("on"); });
+document.addEventListener("drop", e => { if (!$("sheet").classList.contains("open") || !e.target.closest?.("#eDrop")) return; e.preventDefault(); $("eDrop")?.classList.remove("on"); const f = [...(e.dataTransfer?.files || [])].find(x => /^image\//.test(x.type)); if (f) lerPrintEcad(f); });
+document.addEventListener("paste", e => { if (!$("sheet").classList.contains("open") || !S.canEdit || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || "")) return; const it = [...(e.clipboardData?.items || [])].find(x => /^image\//.test(x.type)); if (!it) return; e.preventDefault(); $("eDrop")?.scrollIntoView({ block: "center", behavior: "smooth" }); lerPrintEcad(it.getAsFile()); });
+document.addEventListener("click", async e => {
+  if (e.target.id === "eCancela") { S.ecadRes = null; renderEcad(S.faixas.find(x => x.id === editId)); return; }
+  if (e.target.id !== "eSalva" || !S.canEdit || !editId) return;
+  const f = S.faixas.find(x => x.id === editId); if (!f) return;
+  const o = { ...(f.obra || {}) }; document.querySelectorAll("#ecadBox [data-ek]").forEach(x => o[x.dataset.ek] = x.value.trim());
+  const b = e.target; b.disabled = true; b.textContent = "Salvando…";
+  try {
+    const arq = S.ecadRes?.arquivo;
+    if (arq) { const path = "faixas/" + f.id + "/ecad/" + Date.now() + "-" + arq.name.replace(/[^\w.\-]+/g, "_"); const snap = await uploadBytesResumable(sref(st, path), arq, { contentType: arq.type || "image/png" }); o.print = await getDownloadURL(snap.ref); o.printPath = path; }
+    if (S.ecadRes?.texto) o.texto = S.ecadRes.texto;
+    o.em = Date.now();
+    const up = { obra: o };
+    const nomes = (o.autores || "").split("\n").map(x => x.replace(/\s*\(.*\)$/, "").trim()).filter(Boolean);
+    if (nomes.length && !(f.compositor || "").trim()) { up.compositor = nomes.join(", "); const c = $("fCompositor"); if (c && !c.value.trim()) c.value = up.compositor; }
+    if ((o.editoras || "").trim() && !((f.meta || {}).editora || "").trim()) up.meta = { ...(f.meta || {}), editora: o.editoras.split("\n").map(x => x.replace(/\s*\(.*\)$/, "").trim()).filter(Boolean).join(", ") };
+    await updateDoc(doc(fs, "faixas", f.id), up); Object.assign(f, up); S.ecadRes = null; renderEcad(f);
+    logAuto("Direitos da obra registrados: " + f.titulo + "."); toast("Direitos da obra salvos.");
+  } catch (x) { b.disabled = false; b.textContent = "Salvar direitos"; toast("Não deu certo: " + (x.code || x.message)); }
+});

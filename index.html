@@ -152,6 +152,7 @@ body.parc .tabs a:not([data-v=catalogo]):not([data-v=numeros]){display:none}
 .stchip.nao{border-color:#F0B4B4}.stchip.inc{border-color:#F2D88A}.stchip.ok{border-color:#B9DDA8}.stchip.on{box-shadow:0 0 0 2px var(--vin) inset}.stchip.nao.on{background:#FBE3E3}.stchip.inc.on{background:#FDF1CC}.stchip.ok.on{background:#E3F1DC}
 .fstat{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;margin:0 0 12px;border-left:6px solid}.fstat span{font-size:14px}.fstat.nao{background:#FBE3E3;border-color:#D64545}.fstat.inc{background:#FDF1CC;border-color:#E8B321}.fstat.ok{background:#E3F1DC;border-color:#5BAA3C}
 body.parc .stc{display:none}
+.ecad{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--card)}.ecad.novo{border:2px solid var(--ocre)}.ecad .mini{display:block;font-size:13px;color:var(--mut);margin:8px 0 2px}.ecad textarea,.ecad input{width:100%}.ecad .onde{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:#E3F1DC;font-size:14px;font-weight:600}
 .vck{display:flex;flex-wrap:wrap;gap:4px 16px}.vck .chk{margin:0}
 .au select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;width:100%}
 body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
@@ -223,6 +224,7 @@ body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
     <div class="f"><label for="fCompositor">Compositor</label><input id="fCompositor"></div>
     <div class="f"><label for="fTipo">Tipo</label><select id="fTipo"><option>A confirmar</option><option>Autoral</option><option>Cover</option><option>Medley</option><option>Oração</option></select></div>
   </div>
+  <div class="f"><label>Direitos da obra (ECAD)</label><div id="ecadBox"></div></div>
   <div class="f"><label for="fData">Data de lançamento</label><input id="fData" type="date"></div>
   <div class="two">
     <div class="f"><label for="fIsrc">ISRC</label><input id="fIsrc" placeholder="BRXXX2600001" autocapitalize="characters"></div>
