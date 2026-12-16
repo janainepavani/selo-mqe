@@ -656,7 +656,7 @@ function diario() {
   S.diario.slice().sort((a, b) => (b.data || "").localeCompare(a.data || "") || (b.criado || 0) - (a.criado || 0)).forEach(e => { const k = isoD(semanaDe(e.data || hoje())); (g[k] ??= []).push(e); });
   const form = S.canEdit ? `<form id="dform" class="ed" style="margin-bottom:8px">
     <div class="f"><label for="dTexto">O que aconteceu no selo</label><textarea id="dTexto" placeholder="Toque em Falar e conte o que foi feito: reuniões, decisões, conversas, avanços."></textarea></div>
-    <div class="bar"><button type="button" class="btn" id="dFalar">Falar</button><button type="button" class="btn" id="dOrg">Organizar texto</button><button type="button" class="btn" id="dDesf" hidden>Desfazer</button><input id="dData" type="date" value="${hoje()}" aria-label="Data" style="flex:0 1 170px"><button class="btn pri">Salvar no diário</button></div>
+    <div class="bar"><button type="button" class="btn" id="dFalar">Falar</button><button type="button" class="btn" id="dDesf" hidden>Desfazer</button><input id="dData" type="date" value="${hoje()}" aria-label="Data" style="flex:0 1 170px"><button class="btn pri">Salvar no diário</button></div>
     <p id="dMsg" style="color:var(--mut);margin:0;font-size:14px"></p></form>` : "";
   if (!g[isoD(semanaDe(hoje()))]) g[isoD(semanaDe(hoje()))] = [];
   return form + (Object.keys(g).length ? Object.keys(g).sort().reverse().map(k => {
@@ -1193,7 +1193,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "16/12 10h25";
+const VERSAO = "16/12 10h30";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1884,7 +1884,7 @@ function renderHist(f) {
   if (!f) { el.innerHTML = `<p class="dica">Salve a faixa primeiro para escrever as anotações.</p>`; return; }
   const H = (f.historico || []).slice().sort((a, b) => (b.em || 0) - (a.em || 0));
   el.innerHTML = (f.ajuste ? `<div class="ajb"><b>Aguardando ajuste</b><span>Parada em ${esc(ETAPAS[+f.etapa] || "")} desde ${fmt(isoD(new Date(f.ajuste.em)))}.${f.ajuste.texto ? " " + esc(f.ajuste.texto.length > 160 ? f.ajuste.texto.slice(0, 160) + "…" : f.ajuste.texto) : ""}</span></div>` : "") + (S.canEdit ? `<textarea id="hTxt" rows="3" placeholder="Como está a música: o que você ouviu, o que precisa mudar, o que foi feito…"></textarea>
-    <div class="bar" style="margin-top:6px"><button type="button" class="btn" id="hOrg">Organizar texto</button><button type="button" class="btn" id="hDesf" hidden>Desfazer</button><span id="hMsg" style="color:var(--mut);font-size:14px"></span></div>
+    <div class="bar" style="margin-top:6px"><button type="button" class="btn" id="hDesf" hidden>Desfazer</button><span id="hMsg" style="color:var(--mut);font-size:14px"></span></div>
     <div class="bar" style="margin-top:6px"><select id="hEtapa" aria-label="Mudar a etapa" style="flex:0 1 230px"><option value="">Manter em ${esc(ETAPAS[+f.etapa] || "")}</option>${ETAPAS.map((n, i) => i === +f.etapa ? "" : `<option value="${i}">Mudar para ${esc(n)}</option>`).join("")}</select><button type="button" class="btn pri" id="hAdd">Adicionar anotação</button></div>
     <label class="chk" style="margin-top:4px"><input type="checkbox" id="hAjuste"${f.ajuste ? " checked" : ""}> Aguardando ajuste: a música não segue até isso ser resolvido</label>
     <label class="chk" style="margin-top:4px"><input type="checkbox" id="hDiario" checked> Registrar também no Diário</label>` : "") +
