@@ -824,6 +824,12 @@ document.addEventListener("change", async e => {
       const F = M.faixas[k] ??= { titulo: titulo || isrc, isrc, artista: col.artista >= 0 ? String(r[col.artista]).trim() : "", qtd: 0, redes: 0, lojas: {} }; if (rede) F.redes += q; else F.qtd += q; F.lojas[loja] = (F.lojas[loja] || 0) + q;
     }
     const meses = Object.values(porMes); if (!meses.length) throw new Error("o relatório não tem linhas com quantidade.");
+    // proteção: um relatório de poucos dias não pode apagar um mês que já estava completo
+    const menores = meses.filter(M => { const ja = S.streams.find(x => x.mes === M.mes); return ja && (ja.total || 0) + (ja.redes || 0) > ((M.total || 0) + (M.redes || 0)) * 1.2; });
+    if (menores.length && !confirm("Este relatório tem números menores do que os que já estão no app em " + menores.map(M => mesNome(M.mes)).join(", ") + ".\n\nIsso acontece quando o relatório cobre só alguns dias. Se continuar, esses meses ficam com os números menores.\n\nToque em Cancelar para manter os números atuais (recomendado), ou em OK para substituir mesmo assim.")) {
+      const novos = meses.filter(M => !menores.includes(M)); if (!novos.length) { msg("Nada importado. Os números que já estavam no app foram mantidos."); return; }
+      meses.length = 0; meses.push(...novos);
+    }
     for (const M of meses) {
       await setDoc(doc(fs, "streams", M.mes), { ...M, importado: Date.now(), arquivo: f.name });
       if (/^\d{4}-\d{2}$/.test(M.mes)) { const [y, mm] = M.mes.split("-").map(Number); const fim = isoD(new Date(y, mm, 0)); await setDoc(doc(fs, "nums", "onerpm-" + M.mes), { metrica: "streams_mes", data: fim, valor: Math.round(M.total), nota: "Relatório ONErpm", criadoEm: Date.now() }); }
@@ -1090,7 +1096,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "16/12 10h00";
+const VERSAO = "16/12 10h10";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
