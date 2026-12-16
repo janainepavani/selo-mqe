@@ -522,7 +522,7 @@ function getASR() {
     asrP = (async () => {
       const T = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js");
       return T.pipeline("automatic-speech-recognition", "Xenova/whisper-small", { dtype: "q8", device: "wasm",
-        progress_callback: p => { if (p.status === "progress" && /onnx/.test(p.file || "")) trMsg("Baixando o modelo (só na primeira vez)… " + Math.round(p.progress || 0) + "%"); } });
+        progress_callback: p => { if (p.status === "progress" && /onnx/.test(p.file || "")) trProg("Baixando o transcritor (só na primeira vez)… " + Math.round(p.progress || 0) + "%", (p.progress || 0) / 100, "Isso só acontece uma vez neste navegador."); } });
     })();
     asrP.catch(() => { asrP = null; });
   }
@@ -534,17 +534,52 @@ async function decodeAudio(buf) {
   if (ab.numberOfChannels > 1) { const r = ab.getChannelData(1), m = new Float32Array(d.length); for (let i = 0; i < d.length; i++) m[i] = (d[i] + r[i]) / 2; d = m; }
   ctx.close?.(); return d;
 }
+// corta o áudio em pedaços de ~30 s, no ponto mais silencioso perto do corte, para mostrar o progresso real
+function pedacos(audio, sr = 16000) {
+  const P = [], alvo = 28 * sr, folga = 2 * sr, win = 400; let ini = 0;
+  while (ini < audio.length) {
+    let fim = Math.min(audio.length, ini + alvo);
+    if (fim < audio.length) { let melhor = fim, menor = Infinity;
+      for (let p = fim - folga; p < Math.min(audio.length - win, fim + folga); p += win) { let e = 0; for (let k = p; k < p + win; k++) e += audio[k] * audio[k]; if (e < menor) { menor = e; melhor = p + win / 2; } }
+      fim = Math.round(melhor); }
+    P.push(audio.subarray(ini, fim)); ini = fim;
+  }
+  return P;
+}
+const mmss = s => { s = Math.max(0, Math.round(s)); return s >= 60 ? Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0") + " s" : s + " s"; };
+function trProg(txt, frac, extra) {
+  const b = $("trBox"); if (!b) return; let el = $("trProg");
+  if (!el) { el = document.createElement("div"); el.id = "trProg"; el.className = "trprog"; b.prepend(el); }
+  el.innerHTML = `<div class="tp-h"><span class="spin" aria-hidden="true"></span><b>${esc(txt)}</b></div>${frac != null ? `<div class="tp-bar"><div style="width:${Math.max(2, Math.min(100, frac * 100)).toFixed(1)}%"></div></div>` : ""}${extra ? `<p>${esc(extra)}</p>` : ""}<p>Não feche nem atualize esta tela. Não precisa apertar de novo.</p>`;
+  document.querySelectorAll("#trApp,[data-tr],#trFile").forEach(x => { x.disabled = true; x.closest("label")?.classList.add("off"); });
+}
+function trFim(txt) {
+  $("trProg")?.remove();
+  document.querySelectorAll("#trApp,[data-tr],#trFile").forEach(x => { x.disabled = false; x.closest("label")?.classList.remove("off"); });
+  trMsg(txt);
+}
 async function transcrever(buf) {
-  if (trBusy) return; trBusy = true;
+  if (trBusy) { toast("Já estou transcrevendo. É só esperar."); return; } trBusy = true;
+  const t0 = Date.now(); let tick = null;
   try {
-    trMsg("Preparando o áudio…"); const audio = await decodeAudio(buf);
+    trProg("Preparando o áudio…", null); const audio = await decodeAudio(buf); const dur = audio.length / 16000;
+    trProg("Carregando o transcritor…", null, "Na primeira vez ele baixa o modelo, cerca de 250 MB. Depois fica guardado no navegador.");
     const asr = await getASR();
-    trMsg("Transcrevendo… pode levar alguns minutos. Deixe esta tela aberta.");
-    const out = await asr(audio, { language: "portuguese", task: "transcribe", chunk_length_s: 30, stride_length_s: 5, return_timestamps: true });
-    const txt = (out.chunks || []).map(c => c.text.trim()).filter(Boolean).join("\n") || (out.text || "").trim();
+    const P = pedacos(audio), partes = []; let feito = 0;
+    const atualiza = i => { const gasto = (Date.now() - t0) / 1000, porParte = feito ? (Date.now() - tIni) / 1000 / feito : null;
+      trProg(`Transcrevendo… parte ${Math.min(i + 1, P.length)} de ${P.length}`, feito / P.length, `Música de ${mmss(dur)}. Tempo passado: ${mmss(gasto)}.` + (porParte ? ` Faltam mais ou menos ${mmss(porParte * (P.length - feito))}.` : " Calculando quanto falta…")); };
+    const tIni = Date.now(); let atual = 0; atualiza(0); tick = setInterval(() => atualiza(atual), 1000);
+    for (let i = 0; i < P.length; i++) { atual = i;
+      const out = await asr(P[i], { language: "portuguese", task: "transcribe", return_timestamps: true });
+      const txt = (out.chunks || []).map(c => c.text.trim()).filter(Boolean).join("\n") || (out.text || "").trim();
+      if (txt) partes.push(txt); feito = i + 1; atualiza(i + 1);
+    }
+    clearInterval(tick);
+    const txt = partes.join("\n");
     const L = $("fLetra"); L.value = L.value.trim() ? L.value.trim() + "\n\n" + txt : txt; autoTemas();
-    trMsg("Pronto. Revise a letra, corrija o que a máquina errou e toque em Salvar.");
-  } catch (e) { trMsg("Não consegui transcrever: " + (e.message || e)); }
+    trFim(`Pronto em ${mmss((Date.now() - t0) / 1000)}. Revise a letra, corrija o que a máquina errou e toque em Salvar.`);
+    toast("Transcrição pronta.");
+  } catch (e) { clearInterval(tick); trFim("Não consegui transcrever: " + (e.message || e)); }
   trBusy = false;
 }
 document.addEventListener("change", async e => {
@@ -555,9 +590,10 @@ document.addEventListener("click", async e => {
   const i = b ? +b.dataset.tr : +($("trSel")?.value || 0);
   const a = (S.faixas.find(x => x.id === editId)?.arquivos || [])[i]; if (!a) return;
   if (b) { const s = $("trSel"); if (s) s.value = String(i); $("fLetra")?.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  if (trBusy) { toast("Já estou transcrevendo. É só esperar."); return; }
   if (AUDIO_LOCAL[a.url]) { transcrever(await AUDIO_LOCAL[a.url].arrayBuffer()); return; }
-  try { trMsg("Buscando o áudio no app…"); const r = await fetch(a.url); if (!r.ok) throw 0; transcrever(await r.arrayBuffer()); }
-  catch (x) { trMsg("O navegador ainda não tem permissão para abrir os áudios guardados no app. A Janaine precisa liberar o download no Storage (CORS), uma vez só. Enquanto isso, use Outro arquivo e escolha o mesmo áudio do seu computador."); }
+  try { trProg("Buscando o áudio no app…", null, a.tam ? "Arquivo de " + tam(a.tam) + "." : ""); const r = await fetch(a.url); if (!r.ok) throw 0; transcrever(await r.arrayBuffer()); }
+  catch (x) { trFim("O navegador ainda não tem permissão para abrir os áudios guardados no app. A Janaine precisa liberar o download no Storage (CORS), uma vez só. Enquanto isso, use Outro arquivo e escolha o mesmo áudio do seu computador."); }
 });
 
 
@@ -1147,7 +1183,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "16/12 12h00";
+const VERSAO = "16/12 12h20";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
