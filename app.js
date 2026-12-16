@@ -85,11 +85,12 @@ const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const hoje=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const fmt=s=>{if(!s)return"";const[y,m,d]=s.split("-");return +d+" "+MES[+m-1]+" "+y};
 
-$("fEtapa").innerHTML=ETAPAS.map((e,i)=>`<option value="${i}">${e}</option>`).join("");
+$("fEtapa").innerHTML=ETAPAS.map((e,i)=>`<option value="${i}">${e}</option>`).join("")+`<option value="R">Retida: não aprovada, só segue com novos ajustes</option>`;
 
 function rule(){
   const c=ETAPAS.map((_,i)=>vis().filter(f=>+f.etapa===i).length);
-  $("rule").innerHTML=ETAPAS.map((e,i)=>`<button class="st${S.etapa===i?" on":""}" data-e="${i}" aria-pressed="${S.etapa===i}"><b>${c[i]}</b><span>${e}</span></button>`).join("");
+  const cr=vis().filter(f=>f.ajuste&&+f.etapa<5).length;
+  $("rule").innerHTML=ETAPAS.map((e,i)=>`<button class="st${S.etapa===i?" on":""}" data-e="${i}" aria-pressed="${S.etapa===i}"><b>${c[i]}</b><span>${e}</span></button>`).join("")+(cr&&!S.parceiro?`<button class="st ret${S.stF==="aj"?" on":""}" data-ret="1"><b>${cr}</b><span>Retidas</span></button>`:"");
   const abertas=S.pend.filter(p=>!p.feito).length;
   $("sum").textContent=S.ok?`${vis().length} faixas ${S.fr?"em "+frNome(S.fr):"no fluxo"} · ${abertas} pendências abertas`:"Carregando o selo…";
 }
@@ -139,13 +140,13 @@ function statusFaixa(f) {
 }
 const ST_NOME = { nao: "Não revisada", inc: "Incompleta", ok: "Completa" };
 const stCls = f => S.parceiro || !f ? "" : " st-" + statusFaixa(f).s;
-const stBadge = f => { if (S.parceiro || !f) return ""; const { s, falta } = statusFaixa(f); return (f.ajuste ? `<span class="stb aj">Aguardando ajuste</span>` : "") + `<span class="stb ${s}">${s === "ok" ? "Completa" : s === "nao" ? "Não revisada" : "Falta " + falta.length}</span>`; };
+const stBadge = f => { if (S.parceiro || !f) return ""; const { s, falta } = statusFaixa(f); return (f.ajuste ? `<span class="stb aj">Retida</span>` : "") + `<span class="stb ${s}">${s === "ok" ? "Completa" : s === "nao" ? "Não revisada" : "Falta " + falta.length}</span>`; };
 const filtraSt = L => S.stF && !S.parceiro ? L.filter(f => S.stF === "aj" ? !!f.ajuste : statusFaixa(f).s === S.stF) : L;
 function stChips(L) {
   if (S.parceiro) return "";
   const n = { nao: 0, inc: 0, ok: 0 }; L.forEach(f => n[statusFaixa(f).s]++);
   const naj = L.filter(f => f.ajuste).length;
-  return `<div class="stc${naj ? " c5" : ""}">${[["", "Todas", L.length], ["nao", "Não revisadas", n.nao], ["inc", "Incompletas", n.inc], ["ok", "Completas", n.ok], ...(naj ? [["aj", "Aguardando ajuste", naj]] : [])].map(([k, t, q]) => `<button type="button" class="stchip ${k}${(S.stF || "") === k ? " on" : ""}" data-stf="${k}"><b>${q}</b><span>${t}</span></button>`).join("")}</div>`;
+  return `<div class="stc${naj ? " c5" : ""}">${[["", "Todas", L.length], ["nao", "Não revisadas", n.nao], ["inc", "Incompletas", n.inc], ["ok", "Completas", n.ok], ...(naj ? [["aj", "Retidas", naj]] : [])].map(([k, t, q]) => `<button type="button" class="stchip ${k}${(S.stF || "") === k ? " on" : ""}" data-stf="${k}"><b>${q}</b><span>${t}</span></button>`).join("")}</div>`;
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-stf]"); if (!b) return; S.stF = b.dataset.stf; render(); });
 function projetos(L){
@@ -246,9 +247,9 @@ function openSheet(f){
   $("fFrente").innerHTML=`<option value="">Sem frente</option>`+FR().map(x=>`<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join("");
   $("fFrente").value=f?(f.frente||""):S.fr;
   $("fTitulo").value=f?.titulo||"";$("fProjeto").value=f?.projeto||"";$("fArtista").value=f?.artista||"";
-  $("fEtapa").value=f?+f.etapa:(S.etapa>=0?S.etapa:0);$("fDireitos").value=f?+f.direitos||0:0;
+  $("fEtapa").value=f?(f.ajuste?"R":+f.etapa):(S.etapa>=0?S.etapa:0);$("fDireitos").value=f?+f.direitos||0:0;
   $("fCompositor").value=f?.compositor||"";$("fTipo").value=f?.tipo||"A confirmar";
-  $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";$("fIsrc").value=f?.isrc||"";$("fVitrine").checked=!!f?.vitrine;$("fEnv").checked=!!f?.enviado;$("fAjuste").checked=!!f?.ajuste;$("fLink").value=f?.link||"";
+  $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";$("fIsrc").value=f?.isrc||"";$("fVitrine").checked=!!f?.vitrine;$("fEnv").checked=!!f?.enviado;$("fLink").value=f?.link||"";
   $("fLetra").value=f?.letra||"";$("fDrive").value=f?.drive||"";fTemas=(f?.temas||[]).slice();fTemasOff=[];if($("tmMsg"))$("tmMsg").textContent="";
   fVideos=JSON.parse(JSON.stringify(f?.videos||[]));renderVid();setDrive();renderTemas();renderArq(f);renderTr();$("fFicha").value=f?.ficha||"";$("fPitch").value=f?.pitch||"";renderApv(f);renderPed(f);if(f)marcarVisto(f.id);
   $("fDel").style.display=f?"":"none";$("fDel").textContent="Excluir";
@@ -266,9 +267,9 @@ document.addEventListener("focusout",e=>{if(e.target.id==="frIn")setTimeout(()=>
 $("form").onsubmit=async e=>{
   e.preventDefault();if(!db||!S.canEdit)return;
   const id=editId||nid(),old=S.faixas.find(f=>f.id===id);
-  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),videos:fVideos.filter(v=>v.yt||v.onde||v.tipo).map(v=>({tipo:v.tipo||"Clipe oficial",yt:/^https:\/\//.test(v.yt||"")?v.yt.trim():"",onde:(v.onde||"").trim(),pub:!!v.pub,cid:!!v.cid,spot:!!v.spot})),letra:$("fLetra").value.trim(),pitch:$("fPitch").value.trim(),ficha:$("fFicha").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",vitrine:$("fVitrine").checked,plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now(),revisadoEm:Date.now(),enviado:$("fEnv").checked?(old?.enviado||hoje()):""};
+  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:$("fEtapa").value==="R"?(old?+old.etapa:1):+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),videos:fVideos.filter(v=>v.yt||v.onde||v.tipo).map(v=>({tipo:v.tipo||"Clipe oficial",yt:/^https:\/\//.test(v.yt||"")?v.yt.trim():"",onde:(v.onde||"").trim(),pub:!!v.pub,cid:!!v.cid,spot:!!v.spot})),letra:$("fLetra").value.trim(),pitch:$("fPitch").value.trim(),ficha:$("fFicha").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",vitrine:$("fVitrine").checked,plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now(),revisadoEm:Date.now(),enviado:$("fEnv").checked?(old?.enviado||hoje()):""};
   if(old){const{id:_i,...resto}=old;for(const k in resto)if(!(k in data))data[k]=resto[k]}
-  { const aj=$("fAjuste").checked; if(aj!==!!old?.ajuste){ data.ajuste=aj?{em:Date.now(),texto:""}:null; if(old) data.historico=[...(data.historico||old.historico||[]),{em:Date.now(),autor:(auth.currentUser?.email||"").toLowerCase(),texto:"",ajuste:aj?"marcado":"resolvido",auto:true}]; } }
+  { const aj=$("fEtapa").value==="R"; if(aj!==!!old?.ajuste){ data.ajuste=aj?{em:Date.now(),texto:""}:null; if(old) data.historico=[...(data.historico||old.historico||[]),{em:Date.now(),autor:(auth.currentUser?.email||"").toLowerCase(),texto:"",ajuste:aj?"marcado":"resolvido",auto:true}]; } }
   if(old&&+old.etapa!==data.etapa)data.historico=[...(data.historico||old.historico||[]),{em:Date.now(),autor:(auth.currentUser?.email||"").toLowerCase(),texto:"",de:+old.etapa,para:data.etapa,auto:true}];
   close();
   try{await db.doc("faixas/"+id).set(data);pubVitrine(id,data);if(old&&(data.videos||[]).length>(old.videos||[]).length)logAuto("Vídeo registrado: "+data.titulo+".");if(!old)logAuto("Nova faixa: "+data.titulo+(data.projeto?" ("+data.projeto+")":""));else if(+old.etapa!==data.etapa)logAuto(data.titulo+" passou para "+ETAPAS[data.etapa]+".");else if(+old.direitos!==data.direitos)logAuto(data.titulo+": direitos agora "+DIR[data.direitos].toLowerCase()+".")}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
@@ -287,6 +288,7 @@ document.addEventListener("click",async e=>{
   if(e.target.closest("[data-frnew]")&&S.canEdit){S.frEdit="new";frRow();return}
   if(e.target.closest("[data-frren]")&&S.canEdit){S.frEdit=S.fr;frRow();return}
   const st=e.target.closest(".st");
+  const rt=e.target.closest("[data-ret]");if(rt){S.etapa=-1;S.stF=S.stF==="aj"?"":"aj";if(S.view!=="faixas")location.hash="faixas";render();return}
   if(st){const i=+st.dataset.e;S.etapa=S.etapa===i?-1:i;if(S.view!=="faixas")location.hash="faixas";render();return}
   if(e.target.id==="clr"){S.etapa=-1;render();return}
   if(e.target.id==="add"){openSheet(null);return}
@@ -1194,7 +1196,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "16/12 10h40";
+const VERSAO = "16/12 10h55";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1884,27 +1886,26 @@ function renderHist(f) {
   const el = $("hist"); if (!el) return;
   if (!f) { el.innerHTML = `<p class="dica">Salve a faixa primeiro para escrever as anotações.</p>`; return; }
   const H = (f.historico || []).slice().sort((a, b) => (b.em || 0) - (a.em || 0));
-  el.innerHTML = (f.ajuste ? `<div class="ajb"><b>Aguardando ajuste</b><span>Parada em ${esc(ETAPAS[+f.etapa] || "")} desde ${fmt(isoD(new Date(f.ajuste.em)))}.${f.ajuste.texto ? " " + esc(f.ajuste.texto.length > 160 ? f.ajuste.texto.slice(0, 160) + "…" : f.ajuste.texto) : ""}</span></div>` : "") + (S.canEdit ? `<textarea id="hTxt" rows="3" placeholder="Como está a música: o que você ouviu, o que precisa mudar, o que foi feito…"></textarea>
+  el.innerHTML = (f.ajuste ? `<div class="ajb"><b>Retida</b><span>Não aprovada, só segue com novos ajustes. Retida em ${esc(ETAPAS[+f.etapa] || "")} desde ${fmt(isoD(new Date(f.ajuste.em)))}.${f.ajuste.texto ? " " + esc(f.ajuste.texto.length > 160 ? f.ajuste.texto.slice(0, 160) + "…" : f.ajuste.texto) : ""}</span></div>` : "") + (S.canEdit ? `<textarea id="hTxt" rows="3" placeholder="Como está a música: o que você ouviu, o que precisa mudar, o que foi feito…"></textarea>
     <div class="bar" style="margin-top:6px"><button type="button" class="btn" id="hDesf" hidden>Desfazer</button><span id="hMsg" style="color:var(--mut);font-size:14px"></span></div>
-    <div class="bar" style="margin-top:6px"><select id="hEtapa" aria-label="Mudar a etapa" style="flex:0 1 230px"><option value="">Manter em ${esc(ETAPAS[+f.etapa] || "")}</option>${ETAPAS.map((n, i) => i === +f.etapa ? "" : `<option value="${i}">Mudar para ${esc(n)}</option>`).join("")}</select><button type="button" class="btn pri" id="hAdd">Adicionar anotação</button></div>
-    <label class="chk" style="margin-top:4px"><input type="checkbox" id="hAjuste"${f.ajuste ? " checked" : ""}> Aguardando ajuste: a música não segue até isso ser resolvido</label>
+    <div class="bar" style="margin-top:6px"><select id="hEtapa" aria-label="Mudar a etapa" style="flex:0 1 260px"><option value="">${f.ajuste ? "Manter como Retida" : "Manter em " + esc(ETAPAS[+f.etapa] || "")}</option>${f.ajuste ? `<option value="L">Liberar: ajuste resolvido</option>` : `<option value="R">Marcar como Retida (não aprovada)</option>`}${ETAPAS.map((n, i) => i === +f.etapa && !f.ajuste ? "" : `<option value="${i}">Mudar para ${esc(n)}</option>`).join("")}</select><button type="button" class="btn pri" id="hAdd">Adicionar anotação</button></div>
     <label class="chk" style="margin-top:4px"><input type="checkbox" id="hDiario" checked> Registrar também no Diário</label>` : "") +
-    (H.length ? H.map(h => `<div class="hist${h.auto ? " auto" : ""}"><div class="hh"><b>${fmt(isoD(new Date(h.em)))}</b> às ${String(new Date(h.em).getHours()).padStart(2, "0")}h${String(new Date(h.em).getMinutes()).padStart(2, "0")}${h.de != null && h.para != null ? `<span class="pill">${esc(ETAPAS[h.de] || "")} → ${esc(ETAPAS[h.para] || "")}</span>` : ""}${h.ajuste ? `<span class="pill ${h.ajuste === "marcado" ? "aj" : ""}">${h.ajuste === "marcado" ? "Aguardando ajuste" : "Ajuste resolvido"}</span>` : ""}${h.autor ? `<span style="color:var(--mut)">${esc(h.autor.split("@")[0])}</span>` : ""}</div>${h.texto ? `<p>${esc(h.texto)}</p>` : ""}</div>`).join("") : `<p class="dica">Nenhuma anotação ainda.</p>`);
+    (H.length ? H.map(h => `<div class="hist${h.auto ? " auto" : ""}"><div class="hh"><b>${fmt(isoD(new Date(h.em)))}</b> às ${String(new Date(h.em).getHours()).padStart(2, "0")}h${String(new Date(h.em).getMinutes()).padStart(2, "0")}${h.de != null && h.para != null ? `<span class="pill">${esc(ETAPAS[h.de] || "")} → ${esc(ETAPAS[h.para] || "")}</span>` : ""}${h.ajuste ? `<span class="pill ${h.ajuste === "marcado" ? "aj" : ""}">${h.ajuste === "marcado" ? "Retida" : "Liberada"}</span>` : ""}${h.autor ? `<span style="color:var(--mut)">${esc(h.autor.split("@")[0])}</span>` : ""}</div>${h.texto ? `<p>${esc(h.texto)}</p>` : ""}</div>`).join("") : `<p class="dica">Nenhuma anotação ainda.</p>`);
 }
 document.addEventListener("click", async e => {
   if (e.target.id !== "hAdd" || !S.canEdit || !editId) return;
   const f = S.faixas.find(x => x.id === editId); if (!f) return;
-  const texto = ($("hTxt").value || "").trim(), para = $("hEtapa").value === "" ? null : +$("hEtapa").value, aj = $("hAjuste").checked, mudouAj = aj !== !!f.ajuste;
-  if (!texto && para === null && !mudouAj) { toast("Escreva a anotação, escolha a nova etapa ou marque o ajuste."); return; }
+  const hv = $("hEtapa").value, texto = ($("hTxt").value || "").trim(), para = /^\d+$/.test(hv) ? +hv : null, aj = hv === "R" ? true : (hv === "L" || para !== null) ? false : !!f.ajuste, mudouAj = aj !== !!f.ajuste;
+  if (!texto && para === null && !mudouAj) { toast("Escreva a anotação ou escolha o que muda."); return; }
   const h = { em: Date.now(), autor: (auth.currentUser?.email || "").toLowerCase(), texto, ...(para !== null ? { de: +f.etapa, para } : {}), ...(mudouAj ? { ajuste: aj ? "marcado" : "resolvido" } : {}) };
   const up = { historico: [...(f.historico || []), h], ...(para !== null ? { etapa: para } : {}), ...(mudouAj ? { ajuste: aj ? { em: Date.now(), texto } : null } : (aj && texto ? { ajuste: { ...f.ajuste, texto } } : {})) };
   e.target.disabled = true;
   try {
     await updateDoc(doc(fs, "faixas", f.id), up); Object.assign(f, up);
-    if (para !== null) { $("fEtapa").value = para; pubVitrine(f.id, f); }
-    if ($("hDiario")?.checked || para !== null || mudouAj) { const parte = [para !== null ? "passou para " + ETAPAS[para] : "", mudouAj ? (aj ? "está aguardando ajuste" : "ajuste resolvido") : ""].filter(Boolean).join(" e ");
+    if (para !== null) pubVitrine(f.id, f);
+    if ($("hDiario")?.checked || para !== null || mudouAj) { const parte = [para !== null ? "passou para " + ETAPAS[para] : "", mudouAj ? (aj ? "ficou retida: não aprovada, só segue com novos ajustes" : "foi liberada, ajuste resolvido") : ""].filter(Boolean).join(" e ");
       logAuto(f.titulo + (parte ? " " + parte : "") + (texto ? (parte ? ". " : ": ") + texto : "") + (texto && /[.!?]$/.test(texto) ? "" : ".")); }
-    renderHist(f); if ($("fAjuste")) $("fAjuste").checked = !!f.ajuste; toast("Anotação salva.");
+    renderHist(f); $("fEtapa").value = f.ajuste ? "R" : +f.etapa; toast("Anotação salva.");
   } catch (x) { e.target.disabled = false; toast("Não deu certo: " + (x.code || x.message)); }
 });
 
@@ -1920,4 +1921,4 @@ document.addEventListener("click", async e => {
   b.disabled = false; b.textContent = "Organizar texto";
 });
 
-document.addEventListener("change", e => { if (e.target.id === "fAjuste" && $("hAjuste")) $("hAjuste").checked = e.target.checked; if (e.target.id === "hAjuste" && $("fAjuste")) $("fAjuste").checked = e.target.checked; });
+
