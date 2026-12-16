@@ -489,11 +489,12 @@ document.addEventListener("change", async e => {
   task.on("state_changed", s => { if (msg) msg.textContent = "Enviando… " + Math.round(s.bytesTransferred / s.totalBytes * 100) + "%"; },
     err => { if (msg) msg.textContent = "Não deu certo: " + err.code; },
     async () => {
-      const url = await getDownloadURL(task.snapshot.ref);
+      const url = await getDownloadURL(task.snapshot.ref); AUDIO_LOCAL[url] = file;
       const f = S.faixas.find(x => x.id === id);
       const arquivos = [...(f?.arquivos || []), { nome: file.name, tipo, path, url, tam: file.size }];
       await updateDoc(doc(fs, "faixas", id), { arquivos }); pubVitrine(id, { ...f, arquivos });
-      toast("Áudio enviado."); logAuto("Áudio enviado: " + (f?.titulo || "") + " (" + (TIPO[tipo] || "") + ").");
+      if (f && editId === id) { f.arquivos = arquivos; renderTr(); }
+      toast(tipo === "capa" ? "Capa enviada." : "Áudio enviado."); logAuto("Áudio enviado: " + (f?.titulo || "") + " (" + (TIPO[tipo] || "") + ").");
     });
 });
 document.addEventListener("click", async e => {
@@ -510,9 +511,11 @@ setInterval(() => { if (!$("sheet").classList.contains("open") || !editId) retur
 
 // ---------- Transcrição da letra (roda no navegador de quem usa, com o Whisper) ----------
 let asrP = null, trBusy = false;
+const AUDIO_LOCAL = {}; // áudios enviados nesta sessão: dá para transcrever sem baixar de novo
 const trMsg = t => { const el = $("trMsg"); if (el) el.textContent = t; };
 function renderTr() {
-  $("trBox").innerHTML = !S.canEdit ? "" : `<div class="up" style="margin-top:8px"><label class="btn">Transcrever de um arquivo<input type="file" id="trFile" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff" hidden></label><span id="trMsg" style="color:var(--mut);font-size:14px">Funciona melhor no computador. Na primeira vez baixa o modelo (cerca de 250 MB).</span></div>`;
+  const A = (S.faixas.find(x => x.id === editId)?.arquivos || []).map((a, i) => ({ a, i })).filter(({ a }) => !["capa", "canvas"].includes(a.tipo));
+  $("trBox").innerHTML = !S.canEdit ? "" : `<div class="up" style="margin-top:8px">${A.length ? `<select id="trSel" aria-label="Qual áudio transcrever" style="flex:0 1 240px">${A.map(({ a, i }) => `<option value="${i}">${esc((TIPO[a.tipo] || "Áudio") + ": " + a.nome)}</option>`).join("")}</select><button type="button" class="btn pri" id="trApp">Transcrever este áudio</button><label class="btn">Outro arquivo<input type="file" id="trFile" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff" hidden></label>` : `<label class="btn">Transcrever de um arquivo<input type="file" id="trFile" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff" hidden></label>`}<span id="trMsg" style="color:var(--mut);font-size:14px">Funciona melhor no computador. Na primeira vez baixa o modelo (cerca de 250 MB).</span></div>`;
 }
 function getASR() {
   if (!asrP) {
@@ -548,10 +551,13 @@ document.addEventListener("change", async e => {
   if (e.target.id !== "trFile" || !S.canEdit) return; const f = e.target.files[0]; if (f) transcrever(await f.arrayBuffer());
 });
 document.addEventListener("click", async e => {
-  const b = e.target.closest("[data-tr]"); if (!b || !S.canEdit || !editId) return;
-  const a = (S.faixas.find(x => x.id === editId)?.arquivos || [])[+b.dataset.tr]; if (!a) return;
-  try { trMsg("Buscando o áudio…"); const r = await fetch(a.url); if (!r.ok) throw 0; transcrever(await r.arrayBuffer()); }
-  catch (x) { trMsg("Não consegui abrir o áudio do app. Use Transcrever de um arquivo, escolhendo o mesmo áudio do seu computador."); }
+  const b = e.target.closest("[data-tr]"), b2 = e.target.id === "trApp"; if ((!b && !b2) || !S.canEdit || !editId) return;
+  const i = b ? +b.dataset.tr : +($("trSel")?.value || 0);
+  const a = (S.faixas.find(x => x.id === editId)?.arquivos || [])[i]; if (!a) return;
+  if (b) { const s = $("trSel"); if (s) s.value = String(i); $("fLetra")?.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  if (AUDIO_LOCAL[a.url]) { transcrever(await AUDIO_LOCAL[a.url].arrayBuffer()); return; }
+  try { trMsg("Buscando o áudio no app…"); const r = await fetch(a.url); if (!r.ok) throw 0; transcrever(await r.arrayBuffer()); }
+  catch (x) { trMsg("O navegador ainda não tem permissão para abrir os áudios guardados no app. A Janaine precisa liberar o download no Storage (CORS), uma vez só. Enquanto isso, use Outro arquivo e escolha o mesmo áudio do seu computador."); }
 });
 
 
@@ -1141,7 +1147,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "16/12 11h45";
+const VERSAO = "16/12 12h00";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
