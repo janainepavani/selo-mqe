@@ -9,4 +9,4 @@ export const firebaseConfig = {
 };
 
 // Chave do site no reCAPTCHA Enterprise, usada pelo App Check (exigido pelo Firebase AI Logic para organizar textos). Não é senha.
-export const appCheckSiteKey = "";
+export const appCheckSiteKey = "6LfqKkkuAAAAAHfLnDBRiPGP54ir1jpoNrfCzOhK";
