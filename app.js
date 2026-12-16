@@ -1141,7 +1141,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "16/12 11h30";
+const VERSAO = "16/12 11h45";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1685,6 +1685,21 @@ function lerECAD(txt) {
   const iswc = (T.match(/T[-\s.]?\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s.]?\d/i) || [""])[0].toUpperCase().replace(/\s/g, "");
   const ecad = ((T.match(/c[oó]d(?:igo)?\.?\s*(?:ecad|da obra|obra)?\s*[:\-nº°.]*\s*(\d{4,})/i) || [])[1]) || "";
   const tit = ((T.match(/t[ií]tulo(?: da obra)?\s*[:\-]\s*(.+)/i) || [])[1] || "").trim();
+  // Formato da consulta de obras do ECAD: em "Titularidade do cadastro", cada titular tem o nome numa linha
+  // e, na mesma linha ou na seguinte, "Original/Derivado", a associação (UBC, ABRAMUS...) e as categorias
+  const ASSOC = "UBC|ABRAMUS|AMAR|SBACEM|SICAM|SOCINPRO|ASSIM|ABRAC|ANACIM|SADEMBRA|ECAD";
+  const reTit = new RegExp("^(.*?)\\s*\\b(Original|Derivado|Subeditor|Cession[aá]rio)\\s+(" + ASSOC + ")\\b\\s*(.*)$", "i");
+  const limpaNome = t => t.replace(/[\(\[\{][^\)\]\}]{0,3}[\)\]\}]?\s*$/, "").replace(/[‘’'"`´«»|©®@]+/g, "").replace(/\s+\(?\d?\s*$/, "").replace(/\s+/g, " ").trim();
+  const iniT = L.findIndex(l => /titularidade|titulares/i.test(l)), fimT = L.findIndex((l, i) => i > iniT && /relacionamento|fonogramas encontrados/i.test(l));
+  if (iniT >= 0) {
+    const A = [], E = [], bloco = L.slice(iniT + 1, fimT > 0 ? fimT : undefined);
+    bloco.forEach((l, i) => { const m = l.match(reTit); if (!m) return;
+      let nome = limpaNome(m[1]); if (!nome || nome.length < 3) nome = limpaNome(bloco[i - 1] || ""); if (!nome || /titulares|tipo de titular/i.test(nome)) nome = limpaNome(bloco[i + 1] || "");
+      if (!nome) return; const cat = m[4] || "", ext = m[2].toLowerCase() === "derivado" ? "" : "";
+      const linha = nome + (cat ? " (" + cat.trim() + ", " + m[3].toUpperCase() + ")" : " (" + m[3].toUpperCase() + ")") + ext;
+      if (/editor/i.test(cat)) E.push(linha); else A.push(linha); });
+    if (A.length || E.length) return { iswc, ecad, titulo: tit || L[0] || "", autores: [...new Set(A)].join("\n"), editoras: [...new Set(E)].join("\n"), texto: L.join("\n") };
+  }
   const autores = [], editoras = [];
   const ED = /editor|edi[cç][oõ]es|edi[cç][aã]o|publish|music(al)?\b|ltda|s\/a|\bme\b|eireli|records|produ[cç][oõ]es|subedit/i, AU = /autor|compositor|versionista|adaptador|\bca\b|\bc\/a\b|\ba\b|\bc\b/i;
   for (const l of L) {
