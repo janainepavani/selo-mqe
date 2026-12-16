@@ -513,7 +513,13 @@ setInterval(() => { if (!$("sheet").classList.contains("open") || !editId) retur
 
 // ---------- Transcrição da letra (roda no navegador de quem usa, com o Whisper) ----------
 let asrP = null, trBusy = false;
-const AUDIO_LOCAL = {}; // áudios enviados nesta sessão: dá para transcrever sem baixar de novo
+const AUDIO_LOCAL = {};
+// busca um arquivo do Storage sem usar a cópia guardada pelo navegador (que pode ser de antes da liberação do CORS)
+async function baixaArq(url) {
+  let r; try { r = await fetch(url, { cache: "reload", mode: "cors" }); } catch (x) { const e = new Error("o navegador bloqueou o acesso (CORS). " + (x.message || "")); e.cors = true; throw e; }
+  if (!r.ok) throw new Error("o arquivo respondeu com erro " + r.status);
+  return r;
+} // áudios enviados nesta sessão: dá para transcrever sem baixar de novo
 const trMsg = t => { const el = $("trMsg"); if (el) el.textContent = t; };
 function renderTr() {
   const A = (S.faixas.find(x => x.id === editId)?.arquivos || []).map((a, i) => ({ a, i })).filter(({ a }) => !["capa", "canvas"].includes(a.tipo)).sort((x, y) => (x.a.tipo === "ouvir" ? 0 : 1) - (y.a.tipo === "ouvir" ? 0 : 1));
@@ -594,7 +600,7 @@ document.addEventListener("click", async e => {
   if (b) { const s = $("trSel"); if (s) s.value = String(i); $("fLetra")?.scrollIntoView({ block: "center", behavior: "smooth" }); }
   if (trBusy) { toast("Já estou transcrevendo. É só esperar."); return; }
   if (AUDIO_LOCAL[a.url]) { transcrever(await AUDIO_LOCAL[a.url].arrayBuffer()); return; }
-  try { trProg("Buscando o áudio no app…", null, a.tam ? "Arquivo de " + tam(a.tam) + "." : ""); const r = await fetch(a.url); if (!r.ok) throw 0; transcrever(await r.arrayBuffer()); }
+  try { trProg("Buscando o áudio no app…", null, a.tam ? "Arquivo de " + tam(a.tam) + "." : ""); const r = await baixaArq(a.url); if (!r.ok) throw 0; transcrever(await r.arrayBuffer()); }
   catch (x) { trFim("O navegador ainda não tem permissão para abrir os áudios guardados no app. A Janaine precisa liberar o download no Storage (CORS), uma vez só. Enquanto isso, use Outro arquivo e escolha o mesmo áudio do seu computador."); }
 });
 
@@ -1185,7 +1191,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "16/12 12h45";
+const VERSAO = "16/12 12h55";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1208,7 +1214,7 @@ document.addEventListener("click", async e => {
   const a = (S.faixas.find(x => x.id === editId)?.arquivos || [])[+b.dataset.baixar]; if (!a || !/^https:\/\//.test(a.url)) return;
   const txt = b.textContent; b.textContent = "Baixando…";
   try {
-    const r = await fetch(a.url); if (!r.ok) throw 0;
+    const r = await baixaArq(a.url); if (!r.ok) throw 0;
     const url = URL.createObjectURL(await r.blob()); const l = document.createElement("a"); l.href = url; l.download = a.nome || "audio"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
   } catch (x) { window.open(a.url, "_blank", "noopener"); }
   b.textContent = txt;
@@ -1572,7 +1578,7 @@ async function baixaZip(lista, nomeZip, msg) {
       for (const a of (f.arquivos || [])) {
         feito++; diz("Baixando " + feito + " de " + total + ": " + a.nome);
         let nome = (TIPO[a.tipo] || "Arquivo") + " - " + nomeArq(a.nome); while (usados.has(nome)) nome = "1 " + nome; usados.add(nome);
-        try { const res = await fetch(a.url); if (!res.ok) throw 0; pasta.file(nome, await res.blob(), { binary: true }); } catch (x) { falhas++; }
+        try { const res = await baixaArq(a.url); if (!res.ok) throw 0; pasta.file(nome, await res.blob(), { binary: true }); } catch (x) { falhas++; }
       }
     }
     diz("Montando o zip…");
@@ -1840,6 +1846,6 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("[data-leve]"); if (!b || !S.canEdit || !editId) return;
   const f = S.faixas.find(x => x.id === editId), a = (f?.arquivos || [])[+b.dataset.leve]; if (!a) return;
   b.disabled = true; b.textContent = "Criando…";
-  try { let file = AUDIO_LOCAL[a.url]; if (!file) { const r = await fetch(a.url); if (!r.ok) throw 0; file = new File([await r.blob()], a.nome, { type: "audio/wav" }); } await geraLeve(f.id, file, a.path, $("upMsg")); }
-  catch (x) { b.disabled = false; b.textContent = "Criar versão leve"; toast("Não consegui abrir a master guardada. Falta liberar o download no Storage (CORS)."); }
+  try { let file = AUDIO_LOCAL[a.url]; if (!file) { const r = await baixaArq(a.url); if (!r.ok) throw 0; file = new File([await r.blob()], a.nome, { type: "audio/wav" }); } await geraLeve(f.id, file, a.path, $("upMsg")); }
+  catch (x) { b.disabled = false; b.textContent = "Criar versão leve"; toast("Não consegui abrir a master guardada: " + (x.message || x)); }
 });
