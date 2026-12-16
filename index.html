@@ -157,6 +157,7 @@ body.parc .stc{display:none}
 .spin{width:18px;height:18px;border:3px solid #fff;border-top-color:var(--mid);border-radius:50%;animation:gira 0.9s linear infinite;flex:none}@keyframes gira{to{transform:rotate(360deg)}}label.off{opacity:.5;pointer-events:none}
 .hist{border-left:3px solid var(--ocre);padding:6px 10px;margin:8px 0;background:var(--card);border-radius:0 10px 10px 0}.hist.auto{border-left-color:var(--line)}.hist .hh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}.hist p{margin:4px 0 0;white-space:pre-wrap}.m.ult{color:var(--mid);font-style:italic}
 .stb.aj,.pill.aj,.stchip.aj b{color:#8A4B00}.stchip.aj{border-color:#F5C08A}.stchip.aj.on{background:#FFE6CC}.stb.aj{margin-bottom:2px}.stc.c5{grid-template-columns:repeat(5,1fr)}.ajb{display:flex;flex-direction:column;gap:2px;padding:10px 12px;margin:0 0 10px;border-radius:12px;background:#FFE6CC;border-left:6px solid #E08A2E}.ajb span{font-size:14px}
+.ajchk{background:#FFF4E8;border:1px solid #F5C08A;border-radius:10px;padding:8px 10px;margin:2px 0 10px}
 .vck{display:flex;flex-wrap:wrap;gap:4px 16px}.vck .chk{margin:0}
 .au select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;width:100%}
 body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
@@ -224,6 +225,7 @@ body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
     <div class="f"><label for="fEtapa">Etapa</label><select id="fEtapa"></select></div>
     <div class="f"><label for="fDireitos">Direitos</label><select id="fDireitos"><option value="0">Pendente</option><option value="1">Em liberação</option><option value="2">Liberado</option></select></div>
   </div>
+  <label class="chk ajchk"><input type="checkbox" id="fAjuste"> <span><b>Aguardando ajuste</b> (ainda não aprovada, precisa de alteração para seguir)</span></label>
   <div class="two">
     <div class="f"><label for="fCompositor">Compositor</label><input id="fCompositor"></div>
     <div class="f"><label for="fTipo">Tipo</label><select id="fTipo"><option>A confirmar</option><option>Autoral</option><option>Cover</option><option>Medley</option><option>Oração</option></select></div>

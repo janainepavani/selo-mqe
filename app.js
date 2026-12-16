@@ -248,7 +248,7 @@ function openSheet(f){
   $("fTitulo").value=f?.titulo||"";$("fProjeto").value=f?.projeto||"";$("fArtista").value=f?.artista||"";
   $("fEtapa").value=f?+f.etapa:(S.etapa>=0?S.etapa:0);$("fDireitos").value=f?+f.direitos||0:0;
   $("fCompositor").value=f?.compositor||"";$("fTipo").value=f?.tipo||"A confirmar";
-  $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";$("fIsrc").value=f?.isrc||"";$("fVitrine").checked=!!f?.vitrine;$("fEnv").checked=!!f?.enviado;$("fLink").value=f?.link||"";
+  $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";$("fIsrc").value=f?.isrc||"";$("fVitrine").checked=!!f?.vitrine;$("fEnv").checked=!!f?.enviado;$("fAjuste").checked=!!f?.ajuste;$("fLink").value=f?.link||"";
   $("fLetra").value=f?.letra||"";$("fDrive").value=f?.drive||"";fTemas=(f?.temas||[]).slice();fTemasOff=[];if($("tmMsg"))$("tmMsg").textContent="";
   fVideos=JSON.parse(JSON.stringify(f?.videos||[]));renderVid();setDrive();renderTemas();renderArq(f);renderTr();$("fFicha").value=f?.ficha||"";$("fPitch").value=f?.pitch||"";renderApv(f);renderPed(f);if(f)marcarVisto(f.id);
   $("fDel").style.display=f?"":"none";$("fDel").textContent="Excluir";
@@ -268,7 +268,8 @@ $("form").onsubmit=async e=>{
   const id=editId||nid(),old=S.faixas.find(f=>f.id===id);
   const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),videos:fVideos.filter(v=>v.yt||v.onde||v.tipo).map(v=>({tipo:v.tipo||"Clipe oficial",yt:/^https:\/\//.test(v.yt||"")?v.yt.trim():"",onde:(v.onde||"").trim(),pub:!!v.pub,cid:!!v.cid,spot:!!v.spot})),letra:$("fLetra").value.trim(),pitch:$("fPitch").value.trim(),ficha:$("fFicha").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",vitrine:$("fVitrine").checked,plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now(),revisadoEm:Date.now(),enviado:$("fEnv").checked?(old?.enviado||hoje()):""};
   if(old){const{id:_i,...resto}=old;for(const k in resto)if(!(k in data))data[k]=resto[k]}
-  if(old&&+old.etapa!==data.etapa)data.historico=[...(old.historico||[]),{em:Date.now(),autor:(auth.currentUser?.email||"").toLowerCase(),texto:"",de:+old.etapa,para:data.etapa,auto:true}];
+  { const aj=$("fAjuste").checked; if(aj!==!!old?.ajuste){ data.ajuste=aj?{em:Date.now(),texto:""}:null; if(old) data.historico=[...(data.historico||old.historico||[]),{em:Date.now(),autor:(auth.currentUser?.email||"").toLowerCase(),texto:"",ajuste:aj?"marcado":"resolvido",auto:true}]; } }
+  if(old&&+old.etapa!==data.etapa)data.historico=[...(data.historico||old.historico||[]),{em:Date.now(),autor:(auth.currentUser?.email||"").toLowerCase(),texto:"",de:+old.etapa,para:data.etapa,auto:true}];
   close();
   try{await db.doc("faixas/"+id).set(data);pubVitrine(id,data);if(old&&(data.videos||[]).length>(old.videos||[]).length)logAuto("Vídeo registrado: "+data.titulo+".");if(!old)logAuto("Nova faixa: "+data.titulo+(data.projeto?" ("+data.projeto+")":""));else if(+old.etapa!==data.etapa)logAuto(data.titulo+" passou para "+ETAPAS[data.etapa]+".");else if(+old.direitos!==data.direitos)logAuto(data.titulo+": direitos agora "+DIR[data.direitos].toLowerCase()+".")}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
 };
@@ -1193,7 +1194,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "16/12 10h30";
+const VERSAO = "16/12 10h40";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1903,7 +1904,7 @@ document.addEventListener("click", async e => {
     if (para !== null) { $("fEtapa").value = para; pubVitrine(f.id, f); }
     if ($("hDiario")?.checked || para !== null || mudouAj) { const parte = [para !== null ? "passou para " + ETAPAS[para] : "", mudouAj ? (aj ? "está aguardando ajuste" : "ajuste resolvido") : ""].filter(Boolean).join(" e ");
       logAuto(f.titulo + (parte ? " " + parte : "") + (texto ? (parte ? ". " : ": ") + texto : "") + (texto && /[.!?]$/.test(texto) ? "" : ".")); }
-    renderHist(f); toast("Anotação salva.");
+    renderHist(f); if ($("fAjuste")) $("fAjuste").checked = !!f.ajuste; toast("Anotação salva.");
   } catch (x) { e.target.disabled = false; toast("Não deu certo: " + (x.code || x.message)); }
 });
 
@@ -1918,3 +1919,5 @@ document.addEventListener("click", async e => {
   catch (x) { $("hMsg").textContent = "Não consegui organizar: " + (x.message || x); }
   b.disabled = false; b.textContent = "Organizar texto";
 });
+
+document.addEventListener("change", e => { if (e.target.id === "fAjuste" && $("hAjuste")) $("hAjuste").checked = e.target.checked; if (e.target.id === "hAjuste" && $("fAjuste")) $("fAjuste").checked = e.target.checked; });
