@@ -250,7 +250,7 @@ function openSheet(f){
   $("fTitulo").value=f?.titulo||"";$("fProjeto").value=f?.projeto||"";$("fArtista").value=f?.artista||"";
   $("fEtapa").value=f?Math.max(1,+f.etapa||0):(S.etapa>0&&S.etapa<E_ONE?S.etapa:1);$("fTopou").value=f?.topou||"";$("fDireitos").value=f?+f.direitos||0:0;
   $("fCompositor").value=f?.compositor||"";$("fTipo").value=f?.tipo||"A confirmar";
-  $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";$("fIsrc").value=f?.isrc||"";$("fVitrine").checked=!!f?.vitrine;$("fLink").value=f?.link||"";
+  $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";$("fObsArt").value=f?.obsArtista||"";$("fObsOne").value=f?.obsOne||"";$("obsEuBox").hidden=!S.isAdmin;$("fObsEu").value=f&&S.isAdmin?((S.privado||[]).find(x=>x.id===f.id)?.texto||""):"";$("fIsrc").value=f?.isrc||"";$("fVitrine").checked=!!f?.vitrine;$("fLink").value=f?.link||"";
   $("fLetra").value=f?.letra||"";$("fDrive").value=f?.drive||"";fTemas=(f?.temas||[]).slice();fTemasOff=[];if($("tmMsg"))$("tmMsg").textContent="";
   fVideos=JSON.parse(JSON.stringify(f?.videos||[]));renderVid();setDrive();renderTemas();renderArq(f);renderTr();$("fFicha").value=f?.ficha||"";$("fPitch").value=f?.pitch||"";renderApv(f);renderPed(f);if(f)marcarVisto(f.id);
   $("fDel").style.display=f?"":"none";$("fDel").textContent="Excluir";
@@ -268,12 +268,13 @@ document.addEventListener("focusout",e=>{if(e.target.id==="frIn")setTimeout(()=>
 $("form").onsubmit=async e=>{
   e.preventDefault();if(!db||!S.canEdit)return;
   const id=editId||nid(),old=S.faixas.find(f=>f.id===id);
-  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,topou:$("fTopou").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),videos:fVideos.filter(v=>v.yt||v.onde||v.tipo).map(v=>({tipo:v.tipo||"Clipe oficial",yt:/^https:\/\//.test(v.yt||"")?v.yt.trim():"",onde:(v.onde||"").trim(),pub:!!v.pub,cid:!!v.cid,spot:!!v.spot})),letra:$("fLetra").value.trim(),pitch:$("fPitch").value.trim(),ficha:$("fFicha").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",vitrine:$("fVitrine").checked,plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now(),revisadoEm:Date.now(),enviado:old?.enviado||""};
+  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,topou:$("fTopou").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),videos:fVideos.filter(v=>v.yt||v.onde||v.tipo).map(v=>({tipo:v.tipo||"Clipe oficial",yt:/^https:\/\//.test(v.yt||"")?v.yt.trim():"",onde:(v.onde||"").trim(),pub:!!v.pub,cid:!!v.cid,spot:!!v.spot})),letra:$("fLetra").value.trim(),pitch:$("fPitch").value.trim(),ficha:$("fFicha").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",vitrine:$("fVitrine").checked,plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],obsArtista:$("fObsArt").value.trim(),obsOne:$("fObsOne").value.trim(),criado:old?.criado||Date.now(),revisadoEm:Date.now(),enviado:old?.enviado||""};
   if(old){const{id:_i,...resto}=old;for(const k in resto)if(!(k in data))data[k]=resto[k]}
   if(data.etapa===E_RET&&+old?.etapa!==E_RET)data.retida={em:Date.now(),de:old?+old.etapa:0,motivo:"",texto:""};
   if(data.etapa===E_ONE&&!old?.enviado)data.enviado=hoje();
   if(old&&+old.etapa!==data.etapa)data.historico=[...(data.historico||old.historico||[]),{em:Date.now(),autor:(auth.currentUser?.email||"").toLowerCase(),texto:"",de:+old.etapa,para:data.etapa,auto:true}];
   close();
+  if(S.isAdmin){const eu=$("fObsEu").value.trim(),ant=(S.privado||[]).find(x=>x.id===id)?.texto||"";if(eu!==ant)setDoc(doc(fs,"privado",id),{texto:eu,em:Date.now()}).catch(()=>toast("A observação só para você não foi salva. Falta colar as regras novas do Firestore."));}
   try{await db.doc("faixas/"+id).set(data);pubVitrine(id,data);if(old&&(data.videos||[]).length>(old.videos||[]).length)logAuto("Vídeo registrado: "+data.titulo+".");if(!old)logAuto("Nova faixa: "+data.titulo+(data.projeto?" ("+data.projeto+")":""));else if(+old.etapa!==data.etapa)logAuto(data.titulo+" passou para "+ETAPAS[data.etapa]+".");else if(+old.direitos!==data.direitos)logAuto(data.titulo+": direitos agora "+DIR[data.direitos].toLowerCase()+".")}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
 };
 $("fDel").onclick=async()=>{
@@ -454,6 +455,7 @@ async function entrar(user) {
   if (!S.parceiro) subs.push(onSnapshot(collection(fs, "diario"), s => { S.diario = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "diario" && S.ok && !diarioDigitando()) render(); }, () => {}));
   subs.push(onSnapshot(collection(fs, "temas"), s => { S.temas = s.docs.map(d => ({ id: d.id, ...d.data() })); if (!S.temasEd && S.ok) render(); }, () => {}));
   if (S.isAdmin) {
+    subs.push(onSnapshot(collection(fs, "privado"), s => { S.privado = s.docs.map(d => ({ id: d.id, ...d.data() })); }, () => {}));
     subs.push(onSnapshot(collection(fs, "users"), s => { S.users = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "equipe" && !S.temasEd) render(); else badgeEq(); }));
     subs.push(onSnapshot(collection(fs, "allowed"), s => { S.allowed = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "equipe") render(); }));
   }
@@ -998,7 +1000,7 @@ function pubVitrine(id, f) {
   if (!S.canEdit || !f) return Promise.resolve();
   if (!(+f.etapa === E_LANC || (f.vitrine && +f.etapa !== E_RET))) return deleteDoc(doc(fs, "vitrine", id)).catch(() => {});
   const v = { titulo: f.titulo || "", artista: f.artista || "", compositor: f.compositor || "", data: f.data || "", isrc: f.isrc || "", link: f.link || "",
-    temas: f.temas || [], letra: f.letra || "", etapa: +f.etapa || 0, plays: f.plays ?? null, playsData: f.playsData || "",
+    temas: f.temas || [], letra: f.letra || "", obsOne: f.obsOne || "", etapa: +f.etapa || 0, plays: f.plays ?? null, playsData: f.playsData || "",
     arquivos: (f.arquivos || []).filter(a => (f.arquivos || []).some(x => x.tipo === "ouvir") ? a.tipo === "ouvir" : a.tipo === "master").map(a => ({ nome: a.nome, tipo: a.tipo, url: a.url })),
     videos: (f.videos || []).filter(v => v.yt && v.pub).map(v => ({ tipo: v.tipo, yt: v.yt, cid: !!v.cid, spot: !!v.spot })) };
   return setDoc(doc(fs, "vitrine", id), v).catch(() => {});
@@ -1008,6 +1010,7 @@ function openVer(id) {
   const f = S.vitrine.find(x => x.id === id); if (!f) return;
   const au = (f.arquivos || []).filter(a => /^https:\/\//.test(a.url));
   $("ver").innerHTML = `<div class="pane"><h3>${esc(f.titulo)}</h3><p style="color:var(--mut);margin:0 0 12px">${esc([f.artista, f.compositor && "comp. " + f.compositor, +f.etapa === E_LANC ? (f.data ? "lançada em " + fmt(f.data) : "lançada") : (f.data ? "previsto para " + fmt(f.data) : "em breve"), f.isrc && "ISRC " + f.isrc].filter(Boolean).join(" · "))}</p>
+  ${(f.obsOne || "").trim() ? `<div class="note" style="margin:0 0 12px"><b>Recado do selo</b><p style="margin:4px 0 0;white-space:pre-wrap">${esc(f.obsOne)}</p></div>` : ""}
   ${au.map(a => `<div class="au"><div class="h"><b>${esc(a.nome)}</b></div><audio controls controlsList="nodownload" oncontextmenu="return false" preload="none" src="${esc(a.url)}"></audio></div>`).join("") || `<p style="color:var(--mut)">Áudio ainda não disponível.</p>`}
   ${(f.temas || []).length ? `<div class="f"><label>Temas</label><div class="tm">${f.temas.map(t => `<button type="button" class="on" disabled>${esc(t)}</button>`).join("")}</div></div>` : ""}
   ${f.link ? `<p><a class="lnk" href="${esc(f.link)}" target="_blank" rel="noopener">Abrir na plataforma</a></p>` : ""}
@@ -1047,7 +1050,7 @@ document.addEventListener("click", async e => {
     const tok = novoToken();
     const a = { faixa: f.id, titulo: f.titulo || "", artista: f.artista || "", compositor: f.compositor || "", letra: f.letra || "", ficha: f.ficha || "", isrc: f.isrc || "", data: f.data || "",
       audios: (() => { const A = (f.arquivos || []).filter(x => !["capa", "canvas"].includes(x.tipo)), O = A.filter(x => x.tipo === "ouvir"); return (O.length ? O : A).map(x => ({ nome: x.nome, tipo: x.tipo, url: x.url })); })(),
-      capa: ((f.arquivos || []).find(x => x.tipo === "capa") || {}).url || "", pitch: f.pitch || (f.meta || {}).pitch || "", album: f.projeto || (f.meta || {}).album || "", albumData: (f.meta || {}).albumData || "",
+      capa: ((f.arquivos || []).find(x => x.tipo === "capa") || {}).url || "", obs: f.obsArtista || "", pitch: f.pitch || (f.meta || {}).pitch || "", album: f.projeto || (f.meta || {}).album || "", albumData: (f.meta || {}).albumData || "",
       videos: (f.videos || []).filter(v => v.yt || /^https:/.test(v.onde || "")).map(v => ({ tipo: v.tipo || "Vídeo", url: v.yt || v.onde })), status: "enviado", criadoEm: Date.now(), criadoPor: (auth.currentUser?.email || "").toLowerCase(), visto: false, logado: false };
     try { await setDoc(doc(fs, "aprovacoes", tok), a); } catch (x) { $("apvMsg").textContent = "Não deu certo: " + x.code; return; }
     logAuto("Enviada ao artista para aprovação: " + a.titulo + ".");
@@ -1084,7 +1087,7 @@ async function modoAprovar() {
   const respondida = a.status !== "enviado";
   main.innerHTML = `<div class="rel"><div class="rel-cab"><img src="logo.png" alt="Músicas que Evangelizam"><div><div class="rel-t">Aprovação da faixa</div><div>${esc(a.titulo)}</div></div></div>
   ${respondida ? `<div class="note" style="margin-top:14px"><b>Obrigada!</b> Esta faixa já foi ${a.status === "aprovado" ? "aprovada" : "devolvida com pedido de ajustes"}${a.nomeResp ? " por " + esc(a.nomeResp) : ""}. Se precisar mudar algo, fale com a Janaine.</div>` :
-  `<p style="margin:14px 0">Ouça com atenção e confira cada parte. Marque o que está correto. Se algo precisar mudar, escreva no final e toque em Pedir ajustes.</p>`}
+  `${(a.obs || "").trim() ? `<div class="note" style="margin-top:14px"><b>Recado da Janaine</b><p style="margin:4px 0 0;white-space:pre-wrap">${esc(a.obs)}</p></div>` : ""}<p style="margin:14px 0">Ouça com atenção e confira cada parte. Marque o que está correto. Se algo precisar mudar, escreva no final e toque em Pedir ajustes.</p>`}
   <section class="apv-s"><h2 class="frh">Áudio</h2>${(a.audios || []).filter(x => /^https:\/\//.test(x.url)).map(x => `<div class="au"><div class="h"><b>${esc(x.tipo === "master" ? "Master" : "Música")}</b> · ${esc(x.nome)}</div><audio controls controlsList="nodownload" oncontextmenu="return false" preload="none" src="${esc(x.url)}"></audio></div>`).join("") || `<p class="rel-v">O áudio ainda não foi anexado.</p>`}${respondida ? "" : `<label class="chk" style="margin-top:8px"><input type="checkbox" data-item="Áudio"> Está correto</label>`}</section>
   ${respondida ? "" : sec("Letra", "Letra", a.letra ? `<div style="white-space:pre-wrap;line-height:1.6">${esc(a.letra)}</div>` : "") + sec("Ficha técnica", "Ficha técnica (músicos e créditos)", a.ficha ? `<div style="white-space:pre-wrap;line-height:1.6">${esc(a.ficha)}</div>` : "") + sec("Dados", "Dados da faixa", dados.length ? dados.map(([k, v]) => `<div class="rel-l"><span>${k}</span><p>${esc(v)}</p></div>`).join("") : "")}
   ${respondida ? "" : sec("Lançamento", "Plano de lançamento", [a.capa && /^https:/.test(a.capa) ? `<img src="${esc(a.capa)}" alt="Capa" style="width:100%;max-width:320px;border-radius:12px;display:block;margin:4px 0 10px">` : "", (a.data || a.album) ? `<div class="rel-l"><span>Data</span><p>${a.data ? "Lançamento previsto para " + fmt(a.data) : "Data ainda a definir"}${a.album ? `. Faz parte de ${esc(a.album)}${a.albumData ? ", com lançamento do álbum em " + fmt(a.albumData) : ""}` : ""}.</p></div>` : "", a.pitch ? `<div class="rel-l"><span>Texto de apresentação (pitching)</span><p style="white-space:pre-wrap">${esc(a.pitch)}</p></div>` : "", (a.videos || []).length ? `<div class="rel-l"><span>Vídeos</span><p>${a.videos.map(v => `${esc(v.tipo)}: <a href="${esc(v.url)}" target="_blank" rel="noopener">abrir</a>`).join("<br>")}</p></div>` : ""].join(""))}
@@ -1202,7 +1205,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "16/12 12h10";
+const VERSAO = "16/12 12h30";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 

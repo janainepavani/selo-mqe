@@ -160,6 +160,7 @@ body.parc .stc{display:none}
 .ajchk{background:#FFF4E8;border:1px solid #F5C08A;border-radius:10px;padding:8px 10px;margin:2px 0 10px}
 .st.ret b{color:#FFC27A}.st.ret{border-color:#E08A2E}
 .decs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.decs .btn.ret{border-color:#E08A2E;color:#8A4B00}
+.obs .mini{display:block;font-size:13px;color:var(--mut);margin:8px 0 2px}
 .vck{display:flex;flex-wrap:wrap;gap:4px 16px}.vck .chk{margin:0}
 .au select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;width:100%}
 body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
@@ -240,7 +241,11 @@ body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
   </div>
   <label class="chk"><input type="checkbox" id="fVitrine"> Mostrar para a ONErpm (as lançadas já aparecem sempre)</label>
   <div class="f"><label>Andamento e anotações</label><div id="hist"></div></div>
-  <div class="f"><label for="fNotas">Notas</label><textarea id="fNotas"></textarea></div>
+  <div class="f"><label for="fNotas">Notas da equipe (todos do selo veem)</label><textarea id="fNotas"></textarea></div>
+  <div class="f obs"><label>Observações separadas</label>
+    <div id="obsEuBox"><label class="mini" for="fObsEu">Só para mim (ninguém mais vê, nem a equipe)</label><textarea id="fObsEu" rows="2"></textarea></div>
+    <label class="mini" for="fObsArt">Para o artista (aparece no link de aprovação)</label><textarea id="fObsArt" rows="2"></textarea>
+    <label class="mini" for="fObsOne">Para a ONErpm (aparece quando ela abre a música)</label><textarea id="fObsOne" rows="2"></textarea></div>
   <div class="f"><label>Áudios</label><div id="arq"></div></div>
   <div class="f"><label>Vídeos</label><div id="fVid"></div></div>
   <div class="f"><label for="fDrive">Link da pasta no Drive</label><input id="fDrive" type="url" placeholder="https://drive.google.com/…"><a id="fDriveA" class="lnk" target="_blank" rel="noopener" hidden>Abrir no Drive</a></div>

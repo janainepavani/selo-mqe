@@ -56,10 +56,15 @@ service cloud.firestore {
         && request.resource.data.arquivos is list && request.resource.data.arquivos.size() <= 10;
     }
 
+    // Observações só da Janaine: ninguém mais lê nem escreve
+    match /privado/{id} {
+      allow read, write: if isAdmin();
+    }
+
     match /{col}/{id} {
-      allow read: if !(col in ['allowed', 'users'])
+      allow read: if !(col in ['allowed', 'users', 'privado'])
         && (isTeam() || (isPartner() && col in ['vitrine', 'nums', 'streams', 'temas']));
-      allow write: if !(col in ['allowed', 'users']) && isEditor();
+      allow write: if !(col in ['allowed', 'users', 'privado']) && isEditor();
     }
   }
 }
