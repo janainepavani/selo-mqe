@@ -415,6 +415,7 @@ async function entrar(user) {
   if (S.parceiro) { sub("vitrine", "vitrine"); sub("nums", "nums"); } else { sub("faixas", "faixas"); sub("pend", "pend"); sub("nums", "nums"); sub("frentes", "frentes"); }
   if (!S.parceiro) subs.push(onSnapshot(collection(fs, "pedidos"), s => { S.pedidos = s.docs.map(d => ({ id: d.id, ...d.data() })); processaPedidos(); if (S.view === "faixas" && S.ok) render(); if ($("sheet").classList.contains("open") && editId) renderPed(S.faixas.find(x => x.id === editId)); }, () => {}));
   if (!S.parceiro) subs.push(onSnapshot(collection(fs, "aprovacoes"), s => { S.aprov = s.docs.map(d => ({ id: d.id, ...d.data() })); processaRespostas(); if (S.view === "faixas" && S.ok) render(); if ($("sheet").classList.contains("open") && editId) renderApv(S.faixas.find(x => x.id === editId)); }, () => {}));
+  if (!S.parceiro) subs.push(onSnapshot(collection(fs, "metas"), s => { S.metas = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); if (S.view === "numeros" && S.ok) render(); }, () => {}));
   subs.push(onSnapshot(collection(fs, "streams"), s => { S.streams = s.docs.map(d => ({ id: d.id, ...d.data() })); if ((S.view === "numeros" || S.view === "catalogo") && S.ok) render(); }, () => {}));
   if (!S.parceiro) subs.push(onSnapshot(collection(fs, "diario"), s => { S.diario = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "diario" && S.ok && !diarioDigitando()) render(); }, () => {}));
   subs.push(onSnapshot(collection(fs, "temas"), s => { S.temas = s.docs.map(d => ({ id: d.id, ...d.data() })); if (!S.temasEd && S.ok) render(); }, () => {}));
@@ -1089,7 +1090,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "16/12 09h30";
+const VERSAO = "16/12 10h00";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1561,8 +1562,56 @@ function crescimento() {
   ${queda.length ? `<p style="color:var(--mut);margin:14px 0 2px;font-weight:600">Perdendo força</p>${queda.map(f => linha(f, pctTxt(f.p))).join("")}` : ""}
   ${estreias.length ? `<p style="color:var(--mut);margin:14px 0 2px;font-weight:600">Estreias recentes</p>${estreias.map(f => linha({ ...f, b: 0 }, nf(Math.round(f.a)))).join("")}` : ""}
   ${barrasH(porTema, "Streams por tema, nos últimos 12 meses (bom para pitching temático)")}
-  ${barrasH(porFr, "Streams por frente, nos últimos 12 meses")}`;
+  ${barrasH(porFr, "Streams por frente, nos últimos 12 meses")}
+  ${analises(M, comp, T, somaK)}`;
 }
+function analises(M, comp, T, somaK) {
+  if (S.parceiro) return "";
+  const idx = Object.fromEntries(M.map((m, i) => [m.mes, i]));
+  const sec = (tit, sub, corpo, aberto) => corpo ? `<details class="an"${aberto ? " open" : ""}><summary><b>${tit}</b><span>${sub}</span></summary>${corpo}</details>` : "";
+  const lin = (f, dir, dirTxt) => `<button class="pd stl" data-st="${esc(f.isrc || "")}" data-stt="${esc(f.titulo || "")}"><div style="flex:1"><div class="t">${esc(f.titulo)}</div><div style="color:var(--mut);font-size:13px">${dir}</div></div><b>${dirTxt}</b></button>`;
+  const serieK = k => M.map(m => { const kk = Object.keys(m.faixas || {}).find(x => chaveSt(m.faixas[x]) === k); return kk ? m.faixas[kk] : null; });
+  // 6. Meta mensal
+  const meta = +(S.metas?.mensal?.v || 0), ult = comp[comp.length - 1], anoAtual = comp.filter(m => m.mes.startsWith(ult.mes.slice(0, 4)));
+  const media = anoAtual.length ? anoAtual.reduce((t, m) => t + (m.total || 0), 0) / anoAtual.length : 0;
+  const metaHTML = `<div class="bar ed" style="margin:6px 0"><input id="metaV" type="number" min="0" placeholder="Meta de streams por mês" value="${meta || ""}" aria-label="Meta mensal" style="flex:0 1 220px"><button class="btn" id="metaSalva">Salvar meta</button></div>` +
+    (meta ? `<p style="margin:6px 0 2px;font-size:14px">${esc(mesNome(ult.mes))}: <b>${nf(Math.round(ult.total || 0))}</b> de ${nf(meta)} (${Math.round((ult.total || 0) / meta * 100)}%)</p><div style="height:12px;background:var(--line);border-radius:8px"><div style="height:100%;width:${Math.min(100, (ult.total || 0) / meta * 100).toFixed(1)}%;background:var(--ocre);border-radius:8px"></div></div><p style="color:var(--mut);font-size:13px;margin:6px 0 0">Média de ${ult.mes.slice(0, 4)} até agora: ${nf(Math.round(media))} por mês. ${media >= meta ? "Acima da meta." : "Faltam " + nf(Math.round(meta - media)) + " por mês, em média."}</p>` : `<p class="dica">Defina quantos streams de música por mês o selo quer alcançar.</p>`);
+  // 1. Efeito do lançamento: primeiro mês e três primeiros meses de cada faixa
+  const lanc = T.map(f => { const sr = serieK(f.k), i0 = sr.findIndex(x => x && x.qtd > 0); if (i0 < 0 || i0 < 1) return null; // ignora as que já estavam no primeiro relatório
+      const m1 = sr[i0]?.qtd || 0, m3 = [0, 1, 2].reduce((t, j) => t + (sr[i0 + j]?.qtd || 0), 0), cheio = i0 + 2 < M.length - 1;
+      return { ...f, ini: M[i0].mes, m1, m3, cheio }; }).filter(Boolean).sort((a, b) => b.ini.localeCompare(a.ini)).slice(0, 10);
+  const medLanc = lanc.filter(x => x.cheio); const med3 = medLanc.length ? medLanc.reduce((t, x) => t + x.m3, 0) / medLanc.length : 0;
+  const lancHTML = lanc.length ? `<p class="dica">Os relatórios são mensais, então "primeiro mês" é o mês em que a faixa apareceu.${med3 ? " Média dos 3 primeiros meses: " + nf(Math.round(med3)) + " streams." : ""}</p>` + lanc.map(f => lin(f, `Saiu em ${mesCurto(f.ini)} · 1º mês: ${nf(Math.round(f.m1))}${f.cheio ? "" : " · ainda não completou 3 meses"}`, nf(Math.round(f.m3)) + (med3 && f.cheio ? (f.m3 >= med3 ? " ↑" : " ↓") : ""))).join("") : "";
+  // 2. Catálogo que acorda: faixas com mais de 12 meses que subiram no último mês completo
+  const acorda = T.map(f => { const sr = serieK(f.k), i0 = sr.findIndex(x => x && x.qtd > 0), iu = idx[ult.mes]; if (i0 < 0 || iu - i0 < 12) return null;
+      const ant = sr.slice(iu - 6, iu).map(x => x?.qtd || 0), med = ant.reduce((a, b) => a + b, 0) / 6, agora = sr[iu]?.qtd || 0;
+      return agora >= 50 && agora > med * 1.5 ? { ...f, agora, med } : null; }).filter(Boolean).sort((a, b) => b.agora / (b.med || 1) - a.agora / (a.med || 1)).slice(0, 8);
+  const acordaHTML = acorda.length ? `<p class="dica">Faixas com mais de um ano que, em ${esc(mesNome(ult.mes))}, tocaram bem mais que a média dos 6 meses anteriores. Boas para repitching.</p>` + acorda.map(f => lin(f, `Média de ${nf(Math.round(f.med))} por mês, agora ${nf(Math.round(f.agora))}`, f.med ? (f.agora / f.med).toFixed(1).replace(".", ",") + "x" : "novo")).join("") : `<p class="dica">Nenhuma faixa antiga subiu de forma fora do normal em ${esc(mesNome(ult.mes))}.</p>`;
+  // 3. Temas ao longo do ano (calendário litúrgico)
+  const MES12 = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"], porTM = {};
+  for (const f of T) { const fx = faixaDoSt(f); if (!fx?.temas?.length) continue; const sr = serieK(f.k);
+    sr.forEach((x, i) => { if (!x?.qtd || i === M.length - 1) return; const mm = +M[i].mes.slice(5) - 1; for (const t of fx.temas) { (porTM[t] ??= Array(12).fill(0))[mm] += x.qtd; } }); }
+  const temasT = Object.entries(porTM).sort((a, b) => b[1].reduce((x, y) => x + y) - a[1].reduce((x, y) => x + y)).slice(0, 8);
+  const calHTML = temasT.length ? `<p class="dica">Em que meses cada tema mais toca, somando todos os anos. A cor mais forte é o pico do tema.</p><div class="heat"><span></span>${MES12.map(m => `<span class="h">${m}</span>`).join("")}${temasT.map(([t, a]) => { const mx = Math.max(...a, 1); return `<span class="tn">${esc(t)}</span>` + a.map((v, i) => `<span class="c" title="${esc(t)}, ${["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"][i]}: ${nf(Math.round(v))}" style="background:rgba(91,170,60,${(0.08 + 0.92 * v / mx).toFixed(2)})"></span>`).join(""); }).join("")}</div>` : `<p class="dica">Marque os temas das faixas para ver em que época cada tema toca mais.</p>`;
+  // 4. Redes contra streaming
+  const redes = T.map(f => { const sr = serieK(f.k); const r = sr.reduce((t, x) => t + (x?.redes || 0), 0), q = sr.reduce((t, x) => t + (x?.qtd || 0), 0); return { ...f, r, q }; })
+    .filter(f => f.r >= 1000).sort((a, b) => b.r / (b.q || 1) - a.r / (a.q || 1)).slice(0, 8);
+  const redesHTML = redes.length ? `<p class="dica">Músicas muito usadas em vídeos no Instagram, Facebook e TikTok em comparação com o quanto são ouvidas nas plataformas. Potencial para levar esse público para o Spotify.</p>` + redes.map(f => lin(f, `${nf(Math.round(f.r))} em vídeos · ${nf(Math.round(f.q))} streams`, f.q ? Math.round(f.r / f.q) + "x" : "só redes")).join("") : "";
+  // 5. Por artista, nos últimos 12 meses
+  const ano = comp.slice(-12), porArt = {};
+  for (const f of T) { const q = somaK(ano, f.k); if (!q) continue; const a = (separaCreditos(f.artista || "").artista || f.artista || "Sem artista").split(/\s*(?:,|&| feat\.? | e )\s*/i)[0].trim() || "Sem artista"; porArt[a] = (porArt[a] || 0) + q; }
+  const AR = Object.entries(porArt).sort((a, b) => b[1] - a[1]).slice(0, 10), mxA = AR[0]?.[1] || 1, totA = AR.reduce((t, x) => t + x[1], 0) || 1;
+  const artHTML = AR.map(([a, q]) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(a)}</span><b>${nf(Math.round(q))} · ${Math.round(q / totA * 100)}%</b></div><div style="height:8px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / mxA * 100).toFixed(1)}%;background:var(--mid);border-radius:6px"></div></div></div>`).join("");
+  return `<h2 class="frh" style="margin-top:22px">Análises</h2>` +
+    sec("Meta do mês", meta ? Math.round((ult.total || 0) / meta * 100) + "% em " + mesCurto(ult.mes) : "defina uma meta", metaHTML, true) +
+    sec("Efeito do lançamento", "primeiro mês e 3 primeiros meses", lancHTML) +
+    sec("Catálogo que acorda", acorda.length ? acorda.length + (acorda.length === 1 ? " faixa" : " faixas") : "nada fora do normal", acordaHTML) +
+    sec("Temas ao longo do ano", "para planejar pelo calendário litúrgico", calHTML) +
+    sec("Redes contra streaming", "potencial escondido", redesHTML) +
+    sec("Por artista", "últimos 12 meses", artHTML);
+}
+document.addEventListener("click", async e => { if (e.target.id !== "metaSalva" || !S.canEdit) return; const v = Math.max(0, Math.round(+$("metaV").value || 0));
+  try { await setDoc(doc(fs, "metas", "mensal"), { v, por: auth.currentUser?.email || "", em: Date.now() }); toast(v ? "Meta salva: " + nf(v) + " streams por mês." : "Meta apagada."); } catch (x) { toast("Não deu certo: " + (x.code || x.message)); } });
 // Números dentro da ficha de cada faixa
 function numerosDaFaixa(f) {
   const M = serieSt(); if (!f || !M.length) return `<p class="dica">Os números aparecem aqui quando a faixa estiver nos relatórios da ONErpm importados.</p>`;
