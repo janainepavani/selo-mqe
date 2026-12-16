@@ -762,7 +762,7 @@ function streamsBox() {
       for (const [k, f] of Object.entries(x.faixas || {})) { const F = T.faixas[k] ??= { ...f, qtd: 0, redes: 0, lojas: {} }; F.qtd += f.qtd || 0; F.redes += f.redes || 0; for (const [l, q] of Object.entries(f.lojas || {})) F.lojas[l] = (F.lojas[l] || 0) + q; } }
     m = T;
   }
-  const imp = S.canEdit ? `<div class="up" style="margin-top:8px">${S.streams.length ? `<button class="btn" id="catSt">Levar as faixas dos relatórios para o Catálogo</button>` : ""}<label class="btn">Importar relatório da ONErpm<input type="file" id="oneFile" accept=".xlsx,.xls,.csv" hidden></label><span id="oneMsg" style="color:var(--mut);font-size:14px">No painel da ONErpm, na conta do selo: Accounting, Monthly Reports, formato Detailed.</span></div>` : "";
+  const imp = S.canEdit ? `<div class="up" style="margin-top:8px">${S.streams.length ? `<button class="btn" id="catSt">Levar as faixas dos relatórios para o Catálogo</button>` : ""}<label class="btn">Importar relatório da ONErpm<input type="file" id="oneFile" accept=".xlsx,.xls,.csv" hidden></label><span id="oneMsg" style="color:var(--mut);font-size:14px">Na conta do selo na ONErpm: Accounting, Custom Reports, qualquer período. O app soma só o que é novo e não conta nada duas vezes.</span></div>` : "";
   if (!m) return `<h2 class="frh">Streams por plataforma (ONErpm)</h2>${imp || `<p class="empty">Nenhum relatório importado ainda.</p>`}`;
   const lojas = Object.entries(m.lojas || {}).sort((a, b) => b[1] - a[1]), max = lojas[0]?.[1] || 1;
   const plats = [...new Set([...Object.keys(m.lojas || {}), ...Object.keys(m.lojasRedes || {})])];
@@ -807,37 +807,53 @@ document.addEventListener("change", async e => {
       if (hi < 0) continue;
       const H = rows[hi].map(c => norm(c));
       const idx = re => H.findIndex(h => re.test(h));
-      col = { titulo: idx(/^track title|^titulo da faixa|^track$|^title$|^titulo$/), isrc: idx(/^isrc/) >= 0 ? idx(/^isrc/) : idx(/^id$/), artista: idx(/^artist|^artista/), loja: idx(/^store|^loja|^plataforma/), mes: idx(/transaction month|mes da transacao|^month|^mes/), qtd: idx(/^quant/), tipo: idx(/sale type|tipo de venda/), views: idx(/^views$|^visualiza/), cria: idx(/^creations$|^criac/) };
+      col = { titulo: idx(/^track title|^titulo da faixa|^track$|^title$|^titulo$/), isrc: idx(/^isrc/) >= 0 ? idx(/^isrc/) : idx(/^id$/), artista: idx(/^artist|^artista/), loja: idx(/^store|^loja|^plataforma/), mes: idx(/transaction month|mes da transacao|^month|^mes/), qtd: idx(/^quant/), tipo: idx(/sale type|tipo de venda/), views: idx(/^views$|^visualiza/), cria: idx(/^creations$|^criac/), contab: idx(/^accounted date|^data contab/) };
       linhas = rows.slice(hi + 1); break;
     }
     if (!linhas || col.qtd < 0 || col.loja < 0) throw new Error("não achei as colunas Store e Quantity. Use o formato Detalhado.");
-    const porMes = {};
+    const porMes = {}, datasNovas = {}; let pulados = 0;
+    const dataDe = v => { if (v instanceof Date && !isNaN(v)) return isoD(v); if (typeof v === "number" && v > 30000) return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10); const m = String(v || "").match(/(\d{4})-(\d{2})-(\d{2})/); return m ? m[0] : String(v || "").trim(); };
     for (const r of linhas) {
       const num = c => c >= 0 ? (+String(r[c]).replace(/[^\d.\-]/g, "") || 0) : 0;
       const cria = num(col.cria); let q = num(col.qtd); if (!q) q = num(col.views); // TikTok informa visualizações, não streams
       if (!q && !cria) continue;
-      const mes = mesDe(r[col.mes]) || "sem-mes"; const M = porMes[mes] ??= { mes, total: 0, redes: 0, lojas: {}, lojasRedes: {}, faixas: {} };
+      const mes = mesDe(r[col.mes]) || "sem-mes";
+      // soma sem repetir: cada linha da ONErpm tem a data em que foi contabilizada; datas já importadas para este mês são puladas
+      const dc = col.contab >= 0 ? dataDe(r[col.contab]) : "", ja = S.streams.find(x => x.mes === mes);
+      if (dc && ja && Array.isArray(ja.datas) && ja.datas.includes(dc)) { pulados++; continue; }
+      if (dc) (datasNovas[mes] ??= new Set()).add(dc);
+      const M = porMes[mes] ??= { mes, total: 0, redes: 0, lojas: {}, lojasRedes: {}, faixas: {} };
       const loja = LOJA(r[col.loja]); const rede = REDE(loja); const isrc = col.isrc >= 0 ? String(r[col.isrc]).toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
       const titulo = col.titulo >= 0 ? String(r[col.titulo]).trim() : ""; const k = isrc || chave(titulo) || "sem-titulo";
       if (cria) { M.criacoes = M.criacoes || {}; M.criacoes[loja] = (M.criacoes[loja] || 0) + cria; }
       if (rede) { M.redes += q; M.lojasRedes[loja] = (M.lojasRedes[loja] || 0) + q; } else { M.total += q; M.lojas[loja] = (M.lojas[loja] || 0) + q; }
       const F = M.faixas[k] ??= { titulo: titulo || isrc, isrc, artista: col.artista >= 0 ? String(r[col.artista]).trim() : "", qtd: 0, redes: 0, lojas: {} }; if (rede) F.redes += q; else F.qtd += q; F.lojas[loja] = (F.lojas[loja] || 0) + q;
     }
-    const meses = Object.values(porMes); if (!meses.length) throw new Error("o relatório não tem linhas com quantidade.");
-    // proteção: um relatório de poucos dias não pode apagar um mês que já estava completo
-    const menores = meses.filter(M => { const ja = S.streams.find(x => x.mes === M.mes); return ja && (ja.total || 0) + (ja.redes || 0) > ((M.total || 0) + (M.redes || 0)) * 1.2; });
+    const meses = Object.values(porMes);
+    if (!meses.length) { if (pulados) { msg("Nada novo: tudo o que está neste relatório já estava no app."); toast("Nada novo neste relatório."); return; } throw new Error("o relatório não tem linhas com quantidade."); }
+    // meses que já têm o registro das datas: soma o que é novo. Meses antigos, sem esse registro, são substituídos (como antes)
+    const soma = (A, B) => { const C = JSON.parse(JSON.stringify(A)); C.total = (C.total || 0) + (B.total || 0); C.redes = (C.redes || 0) + (B.redes || 0);
+      for (const c of ["lojas", "lojasRedes", "criacoes"]) { C[c] = C[c] || {}; for (const [l, q] of Object.entries(B[c] || {})) C[c][l] = (C[c][l] || 0) + q; }
+      C.faixas = C.faixas || {}; for (const [k, f] of Object.entries(B.faixas || {})) { const F = C.faixas[k] ??= { ...f, qtd: 0, redes: 0, lojas: {} }; F.qtd = (F.qtd || 0) + (f.qtd || 0); F.redes = (F.redes || 0) + (f.redes || 0); F.lojas = F.lojas || {}; for (const [l, q] of Object.entries(f.lojas || {})) F.lojas[l] = (F.lojas[l] || 0) + q; }
+      return C; };
+    let somados = 0;
+    for (let i = 0; i < meses.length; i++) { const M = meses[i], ja = S.streams.find(x => x.mes === M.mes), dn = [...(datasNovas[M.mes] || [])];
+      if (ja && Array.isArray(ja.datas)) { const { id: _i, importado: _m, arquivo: _a, ...base } = ja; meses[i] = { ...soma(base, M), mes: M.mes, datas: [...new Set([...ja.datas, ...dn])].sort() }; meses[i].somado = true; somados++; }
+      else M.datas = dn.sort(); }
+    // proteção: um relatório de poucos dias não pode apagar um mês antigo que já estava completo
+    const menores = meses.filter(M => { if (M.somado) return false; const ja = S.streams.find(x => x.mes === M.mes); return ja && (ja.total || 0) + (ja.redes || 0) > ((M.total || 0) + (M.redes || 0)) * 1.2; });
     if (menores.length && !confirm("Este relatório tem números menores do que os que já estão no app em " + menores.map(M => mesNome(M.mes)).join(", ") + ".\n\nIsso acontece quando o relatório cobre só alguns dias. Se continuar, esses meses ficam com os números menores.\n\nToque em Cancelar para manter os números atuais (recomendado), ou em OK para substituir mesmo assim.")) {
       const novos = meses.filter(M => !menores.includes(M)); if (!novos.length) { msg("Nada importado. Os números que já estavam no app foram mantidos."); return; }
       meses.length = 0; meses.push(...novos);
     }
     for (const M of meses) {
-      await setDoc(doc(fs, "streams", M.mes), { ...M, importado: Date.now(), arquivo: f.name });
+      const { somado: _s, ...grava } = M; await setDoc(doc(fs, "streams", M.mes), { ...grava, importado: Date.now(), arquivo: f.name });
       if (/^\d{4}-\d{2}$/.test(M.mes)) { const [y, mm] = M.mes.split("-").map(Number); const fim = isoD(new Date(y, mm, 0)); await setDoc(doc(fs, "nums", "onerpm-" + M.mes), { metrica: "streams_mes", data: fim, valor: Math.round(M.total), nota: "Relatório ONErpm", criadoEm: Date.now() }); }
     }
     const novas = await catalogoDoRelatorio(meses, f.name);
     S.mesSt = meses.length > 1 ? "*" : meses[0].mes;
     logAuto("Relatório da ONErpm importado: " + meses.map(m => mesNome(m.mes) + " (" + nf(Math.round(m.total)) + " streams)").join(", ") + ".");
-    toast("Relatório importado." + (novas ? " " + novas + (novas === 1 ? " faixa nova entrou" : " faixas novas entraram") + " no Catálogo." : "")); render();
+    toast("Relatório importado." + (somados ? " Somei o que era novo em " + somados + (somados === 1 ? " mês." : " meses.") : "") + (pulados ? " " + nf(pulados) + " linhas já estavam no app e não foram contadas de novo." : "") + (novas ? " " + novas + (novas === 1 ? " faixa nova entrou" : " faixas novas entraram") + " no Catálogo." : "")); render();
   } catch (x) { msg("Não consegui importar: " + (x.message || x)); }
 });
 
@@ -1096,7 +1112,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "16/12 10h10";
+const VERSAO = "16/12 10h30";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
