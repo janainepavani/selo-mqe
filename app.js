@@ -97,6 +97,7 @@ function rule(){
 const proxL=()=>vis().filter(f=>f.enviado&&+f.etapa<5);
 function faixas(){
   let L=S.etapa>=0?vis().slice():vis().filter(f=>!f.enviado&&+f.etapa<5);
+  const chipsF=stChips(L);L=filtraSt(L);
   if(S.tema)L=L.filter(f=>(f.temas||[]).includes(S.tema));
   if(S.etapa>=0)L=L.filter(f=>+f.etapa===S.etapa);
   const q=S.q.toLowerCase();
@@ -110,23 +111,47 @@ function faixas(){
   const pedR=S.pedidos.filter(p=>p.status==="respondido"&&!p.aplicado&&!p.visto);
   const banner2=pedR.length?`<div class="note"><b>${pedR.length===1?"Dados recebidos do produtor":"Dados recebidos dos produtores"}</b>${pedR.map(p=>p.tipo==="album"?`<div class="pd"><div style="flex:1"><div class="t">${esc((p.resposta||{}).album||p.titulo)} (${((p.resposta||{}).faixas||[]).length} músicas)</div><div style="color:var(--mut);font-size:14px">${esc((p.resposta||{}).nomeResp||"")} preencheu o álbum. As músicas vão para as faixas, no projeto do álbum.</div></div><button class="btn pri" data-pedapl="${esc(p.id)}">Aplicar o álbum</button></div>`:`<div class="pd"><div style="flex:1"><div class="t">${esc((p.resposta||{}).titulo||p.titulo)}</div><div style="color:var(--mut);font-size:14px">${esc((p.resposta||{}).nomeResp||"")} preencheu. Confira e aplique na faixa.</div></div><button class="btn" data-id="${esc(p.faixa)}" data-abre>Ver</button></div>`).join("")}</div>`:"";
   const novoPed=S.canEdit?`<form class="bar ed" id="pedNovo"><select id="pedTipo" aria-label="Música ou álbum" style="flex:0 1 150px"><option value="single">Música</option><option value="album">Álbum ou EP</option></select><input id="pedTit" placeholder="Nome da música ou do álbum, para pedir os dados ao produtor" aria-label="Nome"><button class="btn">Pedir dados</button></form>`:"";
-  return banner+banner2+novoPed+`<div class="bar"><input id="q" type="search" placeholder="Buscar faixa, artista, tema ou trecho da letra" value="${esc(S.q)}" aria-label="Buscar"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${[...new Set([...temasAtivos().map(t=>t.nome),...S.faixas.flatMap(f=>f.temas||[])])].map(t=>`<option${S.tema===t?" selected":""}>${esc(t)}</option>`).join("")}</select><button class="btn pri ed" id="add">Nova faixa</button>${filtro}</div>`+
+  return banner+banner2+novoPed+chipsF+`<div class="bar"><input id="q" type="search" placeholder="Buscar faixa, artista, tema ou trecho da letra" value="${esc(S.q)}" aria-label="Buscar"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${[...new Set([...temasAtivos().map(t=>t.nome),...S.faixas.flatMap(f=>f.temas||[])])].map(t=>`<option${S.tema===t?" selected":""}>${esc(t)}</option>`).join("")}</select><button class="btn pri ed" id="add">Nova faixa</button>${filtro}</div>`+
   (L.length?blocos:`<p class="empty">Nenhuma faixa ${S.q||S.etapa>=0||S.fr?"com esse filtro":"ainda"}.</p>`);
 }
 function proximos(){
-  const L=proxL().sort((a,b)=>(a.data||"9").localeCompare(b.data||"9")||(a.titulo||"").localeCompare(b.titulo||"","pt")),h=hoje();
+  const L0=proxL(),L=filtraSt(L0).sort((a,b)=>(a.data||"9").localeCompare(b.data||"9")||(a.titulo||"").localeCompare(b.titulo||"","pt")),h=hoje();
   const ordem=FR().map(f=>f.id).concat([""]),porFr={};L.forEach(f=>{const k=ordem.includes(f.frente)?f.frente:"";(porFr[k]??=[]).push(f)});
-  const item=f=>`<div class="prx"><button class="it" data-id="${esc(f.id)}" style="flex:1;min-width:0">${f.data?`<div class="dt">${+f.data.split("-")[2]}<small>${MES[+f.data.split("-")[1]-1]}</small></div>`:`<div class="dt" style="font-size:13px">sem<small>data</small></div>`}<div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.projeto,f.isrc].filter(Boolean).join(" · "))}</div><div class="tg">${esc(["Enviada à ONErpm em "+fmt(f.enviado),f.data&&f.data<=h?"a data já passou":""].filter(Boolean).join(" · "))}</div></div></button>${S.canEdit?`<button type="button" class="btn" data-online="${esc(f.id)}">Já está no ar</button>`:""}</div>`;
-  return `<div class="cal"><p class="m" style="color:var(--mut);margin:0 0 10px">Músicas já enviadas para a ONErpm, esperando a data de lançamento. Quando estiver no ar, toque em "Já está no ar" e ela vai para o Catálogo.</p>`+
+  const item=f=>`<div class="prx"><button class="it${stCls(f)}" data-id="${esc(f.id)}" style="flex:1;min-width:0">${f.data?`<div class="dt">${+f.data.split("-")[2]}<small>${MES[+f.data.split("-")[1]-1]}</small></div>`:`<div class="dt" style="font-size:13px">sem<small>data</small></div>`}<div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.projeto,f.isrc].filter(Boolean).join(" · "))}</div>${stBadge(f)}<div class="tg">${esc(["Enviada à ONErpm em "+fmt(f.enviado),f.data&&f.data<=h?"a data já passou":""].filter(Boolean).join(" · "))}</div></div></button>${S.canEdit?`<button type="button" class="btn" data-online="${esc(f.id)}">Já está no ar</button>`:""}</div>`;
+  return stChips(L0)+`<div class="cal"><p class="m" style="color:var(--mut);margin:0 0 10px">Músicas já enviadas para a ONErpm, esperando a data de lançamento. Quando estiver no ar, toque em "Já está no ar" e ela vai para o Catálogo.</p>`+
   (L.length?ordem.filter(k=>porFr[k]).map(k=>(S.fr?"":`<h2 class="frh">${esc(frNome(k))}<span>${porFr[k].length}</span></h2>`)+`<section class="grp">${porFr[k].map(item).join("")}</section>`).join(""):`<p class="empty">Nenhuma música enviada à ONErpm esperando lançamento${S.fr?" nesta frente":""}. Na ficha da faixa, marque "Já foi enviada para a ONErpm".</p>`)+`</div>`;
 }
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-online]");if(!b||!S.canEdit)return;const f=S.faixas.find(x=>x.id===b.dataset.online);if(!f)return;
   try{await updateDoc(doc(fs,"faixas",f.id),{etapa:5,data:f.data||hoje()});pubVitrine(f.id,{...f,etapa:5});logAuto(f.titulo+" está no ar e foi para o Catálogo.");toast(f.titulo+" foi para o Catálogo.")}catch(x){toast("Não deu certo: "+(x.code||x.message))}});
+// ---------- Status de preenchimento: vermelho (ainda não revisada), amarelo (falta dado), verde (completa) ----------
+function statusFaixa(f) {
+  const r = f.meta || {}, falta = [], tem = v => (v || "").toString().trim();
+  if (!tem(f.artista)) falta.push("artista");
+  if (!tem(f.compositor) && !tem(r.compositores)) falta.push("compositores");
+  if (!tem(f.isrc)) falta.push("ISRC");
+  if (!tem(f.letra)) falta.push("letra");
+  if (!(f.temas || []).length) falta.push("temas");
+  if (!tem(f.ficha) && !tem(r.musicos) && !tem(r.produtor)) falta.push("ficha técnica");
+  if (!f.frente) falta.push("frente");
+  if ((+f.etapa >= 4 || f.enviado) && !f.data) falta.push("data de lançamento");
+  const s = !falta.length ? "ok" : f.revisadoEm ? "inc" : "nao";
+  return { s, falta };
+}
+const ST_NOME = { nao: "Não revisada", inc: "Incompleta", ok: "Completa" };
+const stCls = f => S.parceiro || !f ? "" : " st-" + statusFaixa(f).s;
+const stBadge = f => { if (S.parceiro || !f) return ""; const { s, falta } = statusFaixa(f); return `<span class="stb ${s}">${s === "ok" ? "Completa" : s === "nao" ? "Não revisada" : "Falta " + falta.length}</span>`; };
+const filtraSt = L => S.stF && !S.parceiro ? L.filter(f => statusFaixa(f).s === S.stF) : L;
+function stChips(L) {
+  if (S.parceiro) return "";
+  const n = { nao: 0, inc: 0, ok: 0 }; L.forEach(f => n[statusFaixa(f).s]++);
+  return `<div class="stc">${[["", "Todas", L.length], ["nao", "Não revisadas", n.nao], ["inc", "Incompletas", n.inc], ["ok", "Completas", n.ok]].map(([k, t, q]) => `<button type="button" class="stchip ${k}${(S.stF || "") === k ? " on" : ""}" data-stf="${k}"><b>${q}</b><span>${t}</span></button>`).join("")}</div>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-stf]"); if (!b) return; S.stF = b.dataset.stf; render(); });
 function projetos(L){
   const g={};L.forEach(f=>{(g[f.projeto||"Sem projeto"]??=[]).push(f)});
   const ks=Object.keys(g).sort((a,b)=>a.localeCompare(b,"pt"));
   return ks.map(k=>`<section class="grp"><h2><span>${esc(k)}</span><span>${g[k].length}</span></h2>`+
-    g[k].sort((a,b)=>(a.titulo||"").localeCompare(b.titulo||"","pt")).map(f=>`<button class="it" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.compositor&&("comp. "+f.compositor),f.tipo].filter(Boolean).join(" · "))}</div>${(f.arquivos||[]).length||(f.temas||[]).length||apvStatus(f.id)?`<div class="tg">${esc([apvStatus(f.id),(f.arquivos||[]).length?"Áudio":"",...(f.temas||[])].filter(Boolean).join(" · "))}</div>`:""}${f.notas?`<div class="m">${esc(f.notas)}</div>`:""}</div><div class="r"><span class="pill">${ETAPAS[+f.etapa]||""}</span><span class="pill d${+f.direitos||0}">${DIR[+f.direitos||0]}</span>${f.data?`<span class="m">${fmt(f.data)}</span>`:""}</div></button>`).join("")+`</section>`).join("");
+    g[k].sort((a,b)=>(a.titulo||"").localeCompare(b.titulo||"","pt")).map(f=>`<button class="it${stCls(f)}" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.compositor&&("comp. "+f.compositor),f.tipo].filter(Boolean).join(" · "))}</div>${(f.arquivos||[]).length||(f.temas||[]).length||apvStatus(f.id)?`<div class="tg">${esc([apvStatus(f.id),(f.arquivos||[]).length?"Áudio":"",...(f.temas||[])].filter(Boolean).join(" · "))}</div>`:""}${f.notas?`<div class="m">${esc(f.notas)}</div>`:""}</div><div class="r">${stBadge(f)}<span class="pill">${ETAPAS[+f.etapa]||""}</span><span class="pill d${+f.direitos||0}">${DIR[+f.direitos||0]}</span>${f.data?`<span class="m">${fmt(f.data)}</span>`:""}</div></button>`).join("")+`</section>`).join("");
 }
 
 function calendario(){
@@ -213,6 +238,8 @@ addEventListener("hashchange",route);
 function openSheet(f){
   editId=f?f.id:null;delArm=false;
   { const n=$("fNums"); if(n) n.innerHTML=f?numerosDaFaixa(f):""; if(n) n.closest(".f").hidden=!f; }
+  { const b=$("fStat"); if(b){ if(!f){b.hidden=true;} else { const st=statusFaixa(f); b.hidden=false; b.className="fstat "+st.s;
+    b.innerHTML=st.s==="ok"?`<b>Completa</b><span>Todos os dados principais estão preenchidos.</span>`:`<b>${st.s==="nao"?"Ainda não revisada":"Incompleta"}</b><span>Falta: ${esc(st.falta.join(", "))}.${st.s==="nao"?" Quando você salvar esta ficha, ela sai do vermelho.":""}</span>`; } } }
   $("ftitle").textContent=f?"Editar faixa":"Nova faixa";
   $("fFrente").innerHTML=`<option value="">Sem frente</option>`+FR().map(x=>`<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join("");
   $("fFrente").value=f?(f.frente||""):S.fr;
@@ -237,7 +264,7 @@ document.addEventListener("focusout",e=>{if(e.target.id==="frIn")setTimeout(()=>
 $("form").onsubmit=async e=>{
   e.preventDefault();if(!db||!S.canEdit)return;
   const id=editId||nid(),old=S.faixas.find(f=>f.id===id);
-  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),videos:fVideos.filter(v=>v.yt||v.onde||v.tipo).map(v=>({tipo:v.tipo||"Clipe oficial",yt:/^https:\/\//.test(v.yt||"")?v.yt.trim():"",onde:(v.onde||"").trim(),pub:!!v.pub,cid:!!v.cid,spot:!!v.spot})),letra:$("fLetra").value.trim(),pitch:$("fPitch").value.trim(),ficha:$("fFicha").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",vitrine:$("fVitrine").checked,plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now(),enviado:$("fEnv").checked?(old?.enviado||hoje()):""};
+  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),videos:fVideos.filter(v=>v.yt||v.onde||v.tipo).map(v=>({tipo:v.tipo||"Clipe oficial",yt:/^https:\/\//.test(v.yt||"")?v.yt.trim():"",onde:(v.onde||"").trim(),pub:!!v.pub,cid:!!v.cid,spot:!!v.spot})),letra:$("fLetra").value.trim(),pitch:$("fPitch").value.trim(),ficha:$("fFicha").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",vitrine:$("fVitrine").checked,plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now(),revisadoEm:Date.now(),enviado:$("fEnv").checked?(old?.enviado||hoje()):""};
   if(old){const{id:_i,...resto}=old;for(const k in resto)if(!(k in data))data[k]=resto[k]}
   close();
   try{await db.doc("faixas/"+id).set(data);pubVitrine(id,data);if(old&&(data.videos||[]).length>(old.videos||[]).length)logAuto("Vídeo registrado: "+data.titulo+".");if(!old)logAuto("Nova faixa: "+data.titulo+(data.projeto?" ("+data.projeto+")":""));else if(+old.etapa!==data.etapa)logAuto(data.titulo+" passou para "+ETAPAS[data.etapa]+".");else if(+old.direitos!==data.direitos)logAuto(data.titulo+": direitos agora "+DIR[data.direitos].toLowerCase()+".")}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
@@ -727,15 +754,16 @@ function catalogo() {
   const ouv = f => { const st = streamsDa(f); return st !== null ? st : (f.plays || 0); };
   const ORD = { az: (a, b) => (a.titulo || "").localeCompare(b.titulo || "", "pt"), streams: (a, b) => ouv(b) - ouv(a) || (a.titulo || "").localeCompare(b.titulo || "", "pt"), recentes: (a, b) => (b.data || "").localeCompare(a.data || "") || (a.titulo || "").localeCompare(b.titulo || "", "pt") };
   L.sort(ORD[S.ordCat] || ORD.az);
+  const chipsC = stChips(L); L = filtraSt(L);
   const temas = [...new Set([...temasAtivos().map(t => t.nome), ...S.faixas.flatMap(f => f.temas || [])])];
   const semLetra = S.parceiro ? 0 : S.faixas.filter(f => +f.etapa === 5 && !(f.letra || "").trim()).length;
   const novos = BASE.filter(f => +f.etapa < 5 && (S.parceiro || f.vitrine)).sort((a, b) => (a.data || "9").localeCompare(b.data || "9"));
   const novosH = novos.length ? `<h2 class="frh">Próximos lançamentos<span>${novos.length}</span></h2>` + novos.map(f => `<button class="it" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista, f.data ? "previsto para " + fmt(f.data) : "data a definir"].filter(Boolean).join(" · "))}</div>${(f.temas || []).length ? `<div class="tg">${esc(f.temas.join(" · "))}</div>` : ""}</div></button>`).join("") + `<h2 class="frh">Já lançadas<span>${L.length}</span></h2>` : "";
   return (S.parceiro ? `<p style="margin:0 0 10px">Catálogo do selo Músicas que Evangelizam. Toque numa faixa para ouvir, ver a letra e os temas.</p>` : "") + `<div class="bar"><input id="q" type="search" placeholder="Buscar no catálogo" value="${esc(S.q)}" aria-label="Buscar no catálogo"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${temas.map(t => `<option${S.tema === t ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>${S.parceiro ? "" : `<select id="vcat" aria-label="Filtrar por vídeo" style="flex:0 1 200px">${[["", "Vídeos: todas"], ["comvideo", "Com vídeo"], ["semvideo", "Sem vídeo"], ["semyt", "Fora do YouTube"], ["semcid", "Sem Content ID"], ["semspot", "Vídeo fora do Spotify"]].map(([k, t]) => `<option value="${k}"${(S.vcat || "") === k ? " selected" : ""}>${t}</option>`).join("")}</select>`}<select id="ordCat" aria-label="Ordem" style="flex:0 1 200px">${[["az", "Ordem alfabética"], ["streams", "Mais ouvidas primeiro"], ["recentes", "Lançamentos mais recentes"]].map(([k, t]) => `<option value="${k}"${(S.ordCat || "az") === k ? " selected" : ""}>${t}</option>`).join("")}</select><button class="btn" id="copiaCat">Copiar lista para pitching</button>${S.canEdit ? `<button class="btn pri" id="addCat">Nova faixa lançada</button>` : ""}</div>
-  <p style="color:var(--mut);margin:0 0 6px">${L.length} ${L.length === 1 ? "faixa" : "faixas"}${S.tema ? " com o tema " + esc(S.tema) : " no catálogo"}${semLetra ? ` · ${semLetra} ainda sem letra` : ""}. Toque numa faixa para ver a letra, os temas e o áudio.</p>` + novosH +
+  ${chipsC}<p style="color:var(--mut);margin:0 0 6px">${L.length} ${L.length === 1 ? "faixa" : "faixas"}${S.tema ? " com o tema " + esc(S.tema) : " no catálogo"}${semLetra ? ` · ${semLetra} ainda sem letra` : ""}. Toque numa faixa para ver a letra, os temas e o áudio.</p>` + novosH +
   (L.map(f => { const st = streamsDa(f);
     const num = st !== null ? nf(Math.round(st)) + " streams (ONErpm)" : f.plays ? nf(f.plays) + " plays no Spotify" + (f.playsData ? " em " + fmt(f.playsData) : "") : "";
-    return `<button class="it" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista, f.data ? fmt(f.data) : "", f.isrc].filter(Boolean).join(" · "))}</div><div class="tg">${esc([(f.arquivos || []).length ? "Áudio" : "", (f.videos || []).length ? ((f.videos || []).length > 1 ? (f.videos || []).length + " vídeos" : "Vídeo") : "", ...((f.temas || []).length ? f.temas : ["Sem tema"])].filter(Boolean).join(" · "))}${(f.letra || "").trim() ? "" : " · sem letra"}</div></div><div class="r">${num ? `<span class="m">${num}</span>` : ""}</div></button>`; }).join("") || `<p class="empty">Nenhuma faixa lançada ${S.tema || S.q ? "com esse filtro" : "ainda"}.</p>`);
+    return `<button class="it${stCls(f)}" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista, f.data ? fmt(f.data) : "", f.isrc].filter(Boolean).join(" · "))}</div><div class="tg">${esc([(f.arquivos || []).length ? "Áudio" : "", (f.videos || []).length ? ((f.videos || []).length > 1 ? (f.videos || []).length + " vídeos" : "Vídeo") : "", ...((f.temas || []).length ? f.temas : ["Sem tema"])].filter(Boolean).join(" · "))}${(f.letra || "").trim() ? "" : " · sem letra"}</div></div><div class="r">${stBadge(f)}${num ? `<span class="m">${num}</span>` : ""}</div></button>`; }).join("") || `<p class="empty">Nenhuma faixa lançada ${S.tema || S.q ? "com esse filtro" : "ainda"}.</p>`);
 }
 document.addEventListener("click", async e => {
   if (e.target.id === "addCat" && S.canEdit) { openSheet(null); $("fEtapa").value = 5; return; }
@@ -1112,7 +1140,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "16/12 10h30";
+const VERSAO = "16/12 11h00";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 

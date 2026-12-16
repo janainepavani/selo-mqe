@@ -146,6 +146,12 @@ body.parc .tabs a:not([data-v=catalogo]):not([data-v=numeros]){display:none}
 .drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;margin-top:10px;padding:22px 12px;border:2px dashed var(--ocre);border-radius:14px;background:var(--card);text-align:center;cursor:pointer;transition:background .15s}.drop span{font-size:14px;color:var(--mut)}.drop.on{background:#E6F2DF}
 .an{background:var(--card);border-radius:12px;padding:10px 12px;margin:8px 0}.an summary{cursor:pointer;display:flex;flex-direction:column;gap:2px;list-style:none}.an summary::-webkit-details-marker{display:none}.an summary span{font-size:13px;color:var(--mut);font-weight:500}.an[open] summary{margin-bottom:8px}
 .heat{display:grid;grid-template-columns:minmax(90px,1.4fr) repeat(12,1fr);gap:3px;align-items:center;font-size:12px}.heat .h{text-align:center;color:var(--mut)}.heat .tn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.heat .c{height:22px;border-radius:4px}
+.it.st-nao{border-left:6px solid #D64545;padding-left:10px}.it.st-inc{border-left:6px solid #E8B321;padding-left:10px}.it.st-ok{border-left:6px solid #5BAA3C;padding-left:10px}
+.stb{font-size:13px;font-weight:700;padding:4px 10px;border-radius:99px;white-space:nowrap}.stb.nao{background:#FBE3E3;color:#A32626}.stb.inc{background:#FDF1CC;color:#7A5A00}.stb.ok{background:#E3F1DC;color:#2D6647}
+.stc{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 12px}.stchip{display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:8px 10px;border-radius:12px;border:2px solid var(--line);background:var(--card);cursor:pointer;text-align:left}.stchip b{font-size:20px;line-height:1.1}.stchip span{font-size:12px;color:var(--mut)}
+.stchip.nao{border-color:#F0B4B4}.stchip.inc{border-color:#F2D88A}.stchip.ok{border-color:#B9DDA8}.stchip.on{box-shadow:0 0 0 2px var(--vin) inset}.stchip.nao.on{background:#FBE3E3}.stchip.inc.on{background:#FDF1CC}.stchip.ok.on{background:#E3F1DC}
+.fstat{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;margin:0 0 12px;border-left:6px solid}.fstat span{font-size:14px}.fstat.nao{background:#FBE3E3;border-color:#D64545}.fstat.inc{background:#FDF1CC;border-color:#E8B321}.fstat.ok{background:#E3F1DC;border-color:#5BAA3C}
+body.parc .stc{display:none}
 .vck{display:flex;flex-wrap:wrap;gap:4px 16px}.vck .chk{margin:0}
 .au select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;width:100%}
 body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
@@ -202,6 +208,7 @@ body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
 </style>
 <div class="sheet" id="sheet"><form class="pane" id="form">
   <h3 id="ftitle">Faixa</h3>
+  <div id="fStat" class="fstat" hidden></div>
   <div class="f"><label for="fTitulo">Título</label><input id="fTitulo" required></div>
   <div class="f"><label for="fFrente">Frente</label><select id="fFrente"></select></div>
   <div class="two">
