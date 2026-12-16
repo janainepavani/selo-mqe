@@ -476,8 +476,9 @@ $("fTemas").addEventListener("keydown", e => { if (e.target.id === "novoTema" &&
 const tam = b => b > 1e6 ? (b / 1e6).toFixed(1).replace(".", ",") + " MB" : Math.round(b / 1e3) + " KB";
 function renderArq(f) {
   const L = f?.arquivos || [];
-  const lista = L.map((a, i) => `<div class="au"><div class="h"><span><b>${esc(TIPO[a.tipo] || "Áudio")}</b> · ${esc(a.nome)}${a.tam ? " · " + tam(a.tam) : ""}</span>${S.canEdit ? `<span><button type="button" class="btn" data-baixar="${i}" style="min-height:36px;padding:4px 12px">Baixar</button>${a.tipo === "capa" || a.tipo === "canvas" ? "" : `<button type="button" class="btn" data-tr="${i}" style="min-height:36px;padding:4px 12px">Transcrever</button>`}<button type="button" class="x" data-rmarq="${i}" aria-label="Remover ${esc(a.nome)}">✕</button></span>` : ""}</div>${a.tipo === "capa" ? `<img class="capa" alt="Capa" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}">` : a.tipo === "canvas" ? `<video class="capa" controls muted loop playsinline preload="metadata" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}"></video>` : `<audio controls ${S.canEdit ? "" : 'controlsList="nodownload" oncontextmenu="return false"'} preload="none" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}"></audio>`}</div>`).join("");
-  const up = !S.canEdit ? "" : f ? `<div class="up"><select id="upTipo" aria-label="Tipo do áudio"><option value="ouvir">Para ouvir (MP3)</option><option value="master">Master (WAV)</option><option value="outro">Outro</option><option value="capa">Capa (imagem)</option></select><label class="btn">Enviar arquivo<input type="file" id="upFile" accept="audio/*,image/*,.wav,.mp3,.m4a,.aif,.aiff,.jpg,.jpeg,.png" hidden></label><span id="upMsg" style="color:var(--mut);font-size:14px"></span></div>` : `<p style="color:var(--mut);margin:0;font-size:14px">Salve a faixa primeiro para enviar áudios.</p>`;
+  const temLeve = a => L.some(x => x.tipo === "ouvir" && x.de === a.path);
+  const lista = L.map((a, i) => `<div class="au"><div class="h"><span><b>${esc(TIPO[a.tipo] || "Áudio")}</b> · ${esc(a.nome)}${a.tam ? " · " + tam(a.tam) : ""}${a.de ? " · versão leve criada pelo app" : ""}</span>${S.canEdit ? `<span>${a.tipo === "master" && !temLeve(a) && !L.some(x => x.tipo === "ouvir") ? `<button type="button" class="btn" data-leve="${i}" style="min-height:36px;padding:4px 12px">Criar versão leve</button>` : ""}<button type="button" class="btn" data-baixar="${i}" style="min-height:36px;padding:4px 12px">Baixar</button>${a.tipo === "capa" || a.tipo === "canvas" ? "" : `<button type="button" class="btn" data-tr="${i}" style="min-height:36px;padding:4px 12px">Transcrever</button>`}<button type="button" class="x" data-rmarq="${i}" aria-label="Remover ${esc(a.nome)}">✕</button></span>` : ""}</div>${a.tipo === "master" && temLeve(a) ? `<p style="margin:4px 0 0;font-size:13px;color:var(--mut)">Guardada para baixar. Para ouvir, use a versão leve.</p>` : a.tipo === "capa" ? `<img class="capa" alt="Capa" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}">` : a.tipo === "canvas" ? `<video class="capa" controls muted loop playsinline preload="metadata" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}"></video>` : `<audio controls ${S.canEdit ? "" : 'controlsList="nodownload" oncontextmenu="return false"'} preload="none" src="${/^https:\/\//.test(a.url) ? esc(a.url) : ""}"></audio>`}</div>`).join("");
+  const up = !S.canEdit ? "" : f ? `<div class="up"><select id="upTipo" aria-label="Tipo do áudio"><option value="master">Master (WAV): o app cria a versão para ouvir</option><option value="ouvir">Para ouvir (MP3)</option><option value="outro">Outro</option><option value="capa">Capa (imagem)</option></select><label class="btn">Enviar arquivo<input type="file" id="upFile" accept="audio/*,image/*,.wav,.mp3,.m4a,.aif,.aiff,.jpg,.jpeg,.png" hidden></label><span id="upMsg" style="color:var(--mut);font-size:14px"></span></div>` : `<p style="color:var(--mut);margin:0;font-size:14px">Salve a faixa primeiro para enviar áudios.</p>`;
   $("arq").innerHTML = (lista || (S.canEdit ? "" : `<p style="color:var(--mut);margin:0;font-size:14px">Nenhum áudio ainda.</p>`)) + up;
 }
 document.addEventListener("change", async e => {
@@ -494,6 +495,7 @@ document.addEventListener("change", async e => {
       const arquivos = [...(f?.arquivos || []), { nome: file.name, tipo, path, url, tam: file.size }];
       await updateDoc(doc(fs, "faixas", id), { arquivos }); pubVitrine(id, { ...f, arquivos });
       if (f && editId === id) { f.arquivos = arquivos; renderTr(); }
+      if (tipo === "master" && !/mp3|mpeg|aac|m4a/i.test(file.type + file.name)) geraLeve(id, file, path, msg);
       toast(tipo === "capa" ? "Capa enviada." : "Áudio enviado."); logAuto("Áudio enviado: " + (f?.titulo || "") + " (" + (TIPO[tipo] || "") + ").");
     });
 });
@@ -514,7 +516,7 @@ let asrP = null, trBusy = false;
 const AUDIO_LOCAL = {}; // áudios enviados nesta sessão: dá para transcrever sem baixar de novo
 const trMsg = t => { const el = $("trMsg"); if (el) el.textContent = t; };
 function renderTr() {
-  const A = (S.faixas.find(x => x.id === editId)?.arquivos || []).map((a, i) => ({ a, i })).filter(({ a }) => !["capa", "canvas"].includes(a.tipo));
+  const A = (S.faixas.find(x => x.id === editId)?.arquivos || []).map((a, i) => ({ a, i })).filter(({ a }) => !["capa", "canvas"].includes(a.tipo)).sort((x, y) => (x.a.tipo === "ouvir" ? 0 : 1) - (y.a.tipo === "ouvir" ? 0 : 1));
   $("trBox").innerHTML = !S.canEdit ? "" : `<div class="up" style="margin-top:8px">${A.length ? `<select id="trSel" aria-label="Qual áudio transcrever" style="flex:0 1 240px">${A.map(({ a, i }) => `<option value="${i}">${esc((TIPO[a.tipo] || "Áudio") + ": " + a.nome)}</option>`).join("")}</select><button type="button" class="btn pri" id="trApp">Transcrever este áudio</button><label class="btn">Outro arquivo<input type="file" id="trFile" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff" hidden></label>` : `<label class="btn">Transcrever de um arquivo<input type="file" id="trFile" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff" hidden></label>`}<span id="trMsg" style="color:var(--mut);font-size:14px">Funciona melhor no computador. Na primeira vez baixa o modelo (cerca de 250 MB).</span></div>`;
 }
 function getASR() {
@@ -985,7 +987,7 @@ function pubVitrine(id, f) {
   if (!(+f.etapa === 5 || f.vitrine)) return deleteDoc(doc(fs, "vitrine", id)).catch(() => {});
   const v = { titulo: f.titulo || "", artista: f.artista || "", compositor: f.compositor || "", data: f.data || "", isrc: f.isrc || "", link: f.link || "",
     temas: f.temas || [], letra: f.letra || "", etapa: +f.etapa || 0, plays: f.plays ?? null, playsData: f.playsData || "",
-    arquivos: (f.arquivos || []).filter(a => a.tipo === "ouvir" || a.tipo === "master").map(a => ({ nome: a.nome, tipo: a.tipo, url: a.url })),
+    arquivos: (f.arquivos || []).filter(a => (f.arquivos || []).some(x => x.tipo === "ouvir") ? a.tipo === "ouvir" : a.tipo === "master").map(a => ({ nome: a.nome, tipo: a.tipo, url: a.url })),
     videos: (f.videos || []).filter(v => v.yt && v.pub).map(v => ({ tipo: v.tipo, yt: v.yt, cid: !!v.cid, spot: !!v.spot })) };
   return setDoc(doc(fs, "vitrine", id), v).catch(() => {});
 }
@@ -1183,7 +1185,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "16/12 12h20";
+const VERSAO = "16/12 12h45";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1802,4 +1804,42 @@ document.addEventListener("click", async e => {
     await updateDoc(doc(fs, "faixas", f.id), up); Object.assign(f, up); S.ecadRes = null; renderEcad(f);
     logAuto("Direitos da obra registrados: " + f.titulo + "."); toast("Direitos da obra salvos.");
   } catch (x) { b.disabled = false; b.textContent = "Salvar direitos"; toast("Não deu certo: " + (x.code || x.message)); }
+});
+
+// ---------- Versão leve (MP3) criada no navegador a partir da master ----------
+let lameP = null;
+const carregaLame = () => lameP ??= new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"; sc.onload = () => ok(window.lamejs); sc.onerror = e => { lameP = null; no(e); }; document.head.appendChild(sc); });
+async function geraLeve(id, file, masterPath, msgEl) {
+  const msg = t => { const el = msgEl && document.body.contains(msgEl) ? msgEl : $("upMsg"); if (el) el.textContent = t; };
+  try {
+    msg("Criando a versão leve para ouvir… 0%");
+    const lame = await carregaLame();
+    const C = window.AudioContext || window.webkitAudioContext, ctx = new C({ sampleRate: 44100 });
+    const ab = await ctx.decodeAudioData(await file.arrayBuffer()); ctx.close?.();
+    const ch = Math.min(2, ab.numberOfChannels), conv = d => { const o = new Int16Array(d.length); for (let i = 0; i < d.length; i++) { const v = Math.max(-1, Math.min(1, d[i])); o[i] = v < 0 ? v * 0x8000 : v * 0x7fff; } return o; };
+    const Lc = conv(ab.getChannelData(0)), Rc = ch > 1 ? conv(ab.getChannelData(1)) : null;
+    const enc = new lame.Mp3Encoder(ch, 44100, 160), partes = [], bloco = 1152;
+    for (let i = 0; i < Lc.length; i += bloco) {
+      const b = ch > 1 ? enc.encodeBuffer(Lc.subarray(i, i + bloco), Rc.subarray(i, i + bloco)) : enc.encodeBuffer(Lc.subarray(i, i + bloco));
+      if (b.length) partes.push(new Uint8Array(b));
+      if (i % (bloco * 400) === 0) { msg("Criando a versão leve para ouvir… " + Math.round(i / Lc.length * 100) + "%"); await new Promise(r => setTimeout(r)); }
+    }
+    const fim = enc.flush(); if (fim.length) partes.push(new Uint8Array(fim));
+    const mp3 = new Blob(partes, { type: "audio/mpeg" }), nome = file.name.replace(/\.[^.]+$/, "") + " (para ouvir).mp3";
+    const path = "faixas/" + id + "/ouvir/" + Date.now() + "-" + nome.replace(/[^\w.\-]+/g, "_");
+    msg("Enviando a versão leve…");
+    const snap = await uploadBytesResumable(sref(st, path), mp3, { contentType: "audio/mpeg" });
+    const url = await getDownloadURL(snap.ref); AUDIO_LOCAL[url] = new File([mp3], nome, { type: "audio/mpeg" });
+    const f = S.faixas.find(x => x.id === id);
+    const arquivos = [...(f?.arquivos || []), { nome, tipo: "ouvir", path, url, tam: mp3.size, de: masterPath }];
+    await updateDoc(doc(fs, "faixas", id), { arquivos }); if (f) { f.arquivos = arquivos; pubVitrine(id, f); if (editId === id) { renderArq(f); renderTr(); } }
+    msg(""); toast("Versão leve pronta: " + tam(mp3.size) + ", no lugar de " + tam(file.size) + ".");
+  } catch (x) { msg("Não consegui criar a versão leve: " + (x.message || x) + ". A master foi salva normalmente."); }
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-leve]"); if (!b || !S.canEdit || !editId) return;
+  const f = S.faixas.find(x => x.id === editId), a = (f?.arquivos || [])[+b.dataset.leve]; if (!a) return;
+  b.disabled = true; b.textContent = "Criando…";
+  try { let file = AUDIO_LOCAL[a.url]; if (!file) { const r = await fetch(a.url); if (!r.ok) throw 0; file = new File([await r.blob()], a.nome, { type: "audio/wav" }); } await geraLeve(f.id, file, a.path, $("upMsg")); }
+  catch (x) { b.disabled = false; b.textContent = "Criar versão leve"; toast("Não consegui abrir a master guardada. Falta liberar o download no Storage (CORS)."); }
 });
