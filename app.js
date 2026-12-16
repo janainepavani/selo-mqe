@@ -139,12 +139,13 @@ function statusFaixa(f) {
 }
 const ST_NOME = { nao: "Não revisada", inc: "Incompleta", ok: "Completa" };
 const stCls = f => S.parceiro || !f ? "" : " st-" + statusFaixa(f).s;
-const stBadge = f => { if (S.parceiro || !f) return ""; const { s, falta } = statusFaixa(f); return `<span class="stb ${s}">${s === "ok" ? "Completa" : s === "nao" ? "Não revisada" : "Falta " + falta.length}</span>`; };
-const filtraSt = L => S.stF && !S.parceiro ? L.filter(f => statusFaixa(f).s === S.stF) : L;
+const stBadge = f => { if (S.parceiro || !f) return ""; const { s, falta } = statusFaixa(f); return (f.ajuste ? `<span class="stb aj">Aguardando ajuste</span>` : "") + `<span class="stb ${s}">${s === "ok" ? "Completa" : s === "nao" ? "Não revisada" : "Falta " + falta.length}</span>`; };
+const filtraSt = L => S.stF && !S.parceiro ? L.filter(f => S.stF === "aj" ? !!f.ajuste : statusFaixa(f).s === S.stF) : L;
 function stChips(L) {
   if (S.parceiro) return "";
   const n = { nao: 0, inc: 0, ok: 0 }; L.forEach(f => n[statusFaixa(f).s]++);
-  return `<div class="stc">${[["", "Todas", L.length], ["nao", "Não revisadas", n.nao], ["inc", "Incompletas", n.inc], ["ok", "Completas", n.ok]].map(([k, t, q]) => `<button type="button" class="stchip ${k}${(S.stF || "") === k ? " on" : ""}" data-stf="${k}"><b>${q}</b><span>${t}</span></button>`).join("")}</div>`;
+  const naj = L.filter(f => f.ajuste).length;
+  return `<div class="stc${naj ? " c5" : ""}">${[["", "Todas", L.length], ["nao", "Não revisadas", n.nao], ["inc", "Incompletas", n.inc], ["ok", "Completas", n.ok], ...(naj ? [["aj", "Aguardando ajuste", naj]] : [])].map(([k, t, q]) => `<button type="button" class="stchip ${k}${(S.stF || "") === k ? " on" : ""}" data-stf="${k}"><b>${q}</b><span>${t}</span></button>`).join("")}</div>`;
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-stf]"); if (!b) return; S.stF = b.dataset.stf; render(); });
 function projetos(L){
@@ -1192,7 +1193,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "16/12 10h10";
+const VERSAO = "16/12 10h25";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1882,23 +1883,38 @@ function renderHist(f) {
   const el = $("hist"); if (!el) return;
   if (!f) { el.innerHTML = `<p class="dica">Salve a faixa primeiro para escrever as anotações.</p>`; return; }
   const H = (f.historico || []).slice().sort((a, b) => (b.em || 0) - (a.em || 0));
-  el.innerHTML = (S.canEdit ? `<textarea id="hTxt" rows="3" placeholder="Como está a música: o que você ouviu, o que precisa mudar, o que foi feito…"></textarea>
+  el.innerHTML = (f.ajuste ? `<div class="ajb"><b>Aguardando ajuste</b><span>Parada em ${esc(ETAPAS[+f.etapa] || "")} desde ${fmt(isoD(new Date(f.ajuste.em)))}.${f.ajuste.texto ? " " + esc(f.ajuste.texto.length > 160 ? f.ajuste.texto.slice(0, 160) + "…" : f.ajuste.texto) : ""}</span></div>` : "") + (S.canEdit ? `<textarea id="hTxt" rows="3" placeholder="Como está a música: o que você ouviu, o que precisa mudar, o que foi feito…"></textarea>
+    <div class="bar" style="margin-top:6px"><button type="button" class="btn" id="hOrg">Organizar texto</button><button type="button" class="btn" id="hDesf" hidden>Desfazer</button><span id="hMsg" style="color:var(--mut);font-size:14px"></span></div>
     <div class="bar" style="margin-top:6px"><select id="hEtapa" aria-label="Mudar a etapa" style="flex:0 1 230px"><option value="">Manter em ${esc(ETAPAS[+f.etapa] || "")}</option>${ETAPAS.map((n, i) => i === +f.etapa ? "" : `<option value="${i}">Mudar para ${esc(n)}</option>`).join("")}</select><button type="button" class="btn pri" id="hAdd">Adicionar anotação</button></div>
+    <label class="chk" style="margin-top:4px"><input type="checkbox" id="hAjuste"${f.ajuste ? " checked" : ""}> Aguardando ajuste: a música não segue até isso ser resolvido</label>
     <label class="chk" style="margin-top:4px"><input type="checkbox" id="hDiario" checked> Registrar também no Diário</label>` : "") +
-    (H.length ? H.map(h => `<div class="hist${h.auto ? " auto" : ""}"><div class="hh"><b>${fmt(isoD(new Date(h.em)))}</b> às ${String(new Date(h.em).getHours()).padStart(2, "0")}h${String(new Date(h.em).getMinutes()).padStart(2, "0")}${h.de != null && h.para != null ? `<span class="pill">${esc(ETAPAS[h.de] || "")} → ${esc(ETAPAS[h.para] || "")}</span>` : ""}${h.autor ? `<span style="color:var(--mut)">${esc(h.autor.split("@")[0])}</span>` : ""}</div>${h.texto ? `<p>${esc(h.texto)}</p>` : ""}</div>`).join("") : `<p class="dica">Nenhuma anotação ainda.</p>`);
+    (H.length ? H.map(h => `<div class="hist${h.auto ? " auto" : ""}"><div class="hh"><b>${fmt(isoD(new Date(h.em)))}</b> às ${String(new Date(h.em).getHours()).padStart(2, "0")}h${String(new Date(h.em).getMinutes()).padStart(2, "0")}${h.de != null && h.para != null ? `<span class="pill">${esc(ETAPAS[h.de] || "")} → ${esc(ETAPAS[h.para] || "")}</span>` : ""}${h.ajuste ? `<span class="pill ${h.ajuste === "marcado" ? "aj" : ""}">${h.ajuste === "marcado" ? "Aguardando ajuste" : "Ajuste resolvido"}</span>` : ""}${h.autor ? `<span style="color:var(--mut)">${esc(h.autor.split("@")[0])}</span>` : ""}</div>${h.texto ? `<p>${esc(h.texto)}</p>` : ""}</div>`).join("") : `<p class="dica">Nenhuma anotação ainda.</p>`);
 }
 document.addEventListener("click", async e => {
   if (e.target.id !== "hAdd" || !S.canEdit || !editId) return;
   const f = S.faixas.find(x => x.id === editId); if (!f) return;
-  const texto = ($("hTxt").value || "").trim(), para = $("hEtapa").value === "" ? null : +$("hEtapa").value;
-  if (!texto && para === null) { toast("Escreva a anotação ou escolha a nova etapa."); return; }
-  const h = { em: Date.now(), autor: (auth.currentUser?.email || "").toLowerCase(), texto, ...(para !== null ? { de: +f.etapa, para } : {}) };
-  const up = { historico: [...(f.historico || []), h], ...(para !== null ? { etapa: para } : {}) };
+  const texto = ($("hTxt").value || "").trim(), para = $("hEtapa").value === "" ? null : +$("hEtapa").value, aj = $("hAjuste").checked, mudouAj = aj !== !!f.ajuste;
+  if (!texto && para === null && !mudouAj) { toast("Escreva a anotação, escolha a nova etapa ou marque o ajuste."); return; }
+  const h = { em: Date.now(), autor: (auth.currentUser?.email || "").toLowerCase(), texto, ...(para !== null ? { de: +f.etapa, para } : {}), ...(mudouAj ? { ajuste: aj ? "marcado" : "resolvido" } : {}) };
+  const up = { historico: [...(f.historico || []), h], ...(para !== null ? { etapa: para } : {}), ...(mudouAj ? { ajuste: aj ? { em: Date.now(), texto } : null } : (aj && texto ? { ajuste: { ...f.ajuste, texto } } : {})) };
   e.target.disabled = true;
   try {
     await updateDoc(doc(fs, "faixas", f.id), up); Object.assign(f, up);
     if (para !== null) { $("fEtapa").value = para; pubVitrine(f.id, f); }
-    if ($("hDiario")?.checked || para !== null) logAuto(f.titulo + (para !== null ? " passou para " + ETAPAS[para] : "") + (texto ? (para !== null ? ". " : ": ") + texto : "") + (texto && /[.!?]$/.test(texto) ? "" : "."));
+    if ($("hDiario")?.checked || para !== null || mudouAj) { const parte = [para !== null ? "passou para " + ETAPAS[para] : "", mudouAj ? (aj ? "está aguardando ajuste" : "ajuste resolvido") : ""].filter(Boolean).join(" e ");
+      logAuto(f.titulo + (parte ? " " + parte : "") + (texto ? (parte ? ". " : ": ") + texto : "") + (texto && /[.!?]$/.test(texto) ? "" : ".")); }
     renderHist(f); toast("Anotação salva.");
   } catch (x) { e.target.disabled = false; toast("Não deu certo: " + (x.code || x.message)); }
+});
+
+let histAntes = "";
+document.addEventListener("click", async e => {
+  if (e.target.id === "hDesf") { $("hTxt").value = histAntes; e.target.hidden = true; $("hMsg").textContent = "Texto original de volta."; return; }
+  if (e.target.id !== "hOrg" || !S.canEdit) return;
+  const T = $("hTxt"), txt = T.value.trim(); if (!txt) { $("hMsg").textContent = "Escreva ou dite alguma coisa antes."; return; }
+  const b = e.target; b.disabled = true; b.textContent = "Organizando…";
+  try { const m = await modeloIA(); const r = await m.generateContent(txt); const out = (r.response.text() || "").trim();
+    if (out) { histAntes = T.value; T.value = out; $("hDesf").hidden = false; $("hMsg").textContent = "Confira. Se não gostar, toque em Desfazer."; } }
+  catch (x) { $("hMsg").textContent = "Não consegui organizar: " + (x.message || x); }
+  b.disabled = false; b.textContent = "Organizar texto";
 });
