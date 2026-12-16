@@ -143,6 +143,7 @@ body.parc .tabs a:not([data-v=catalogo]):not([data-v=numeros]){display:none}
 .one{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:6px 0;cursor:pointer}.one .k{font-size:13px;font-weight:600;color:var(--mut)}.one .v{grid-column:1;white-space:pre-line;font-size:15px}.one .ok{grid-row:1/3;grid-column:2;align-self:center;font-size:13px;font-weight:600;color:var(--mid)}.one.feito{opacity:.6}.one.ultimo{opacity:1;border-color:var(--ocre)}
 .f .chk input{width:22px;height:22px;min-height:0;padding:0;flex:none}.f .chk{justify-content:flex-start;text-align:left}
 .prx{display:flex;align-items:center;gap:8px}.prx .btn{flex:none}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;margin-top:10px;padding:22px 12px;border:2px dashed var(--ocre);border-radius:14px;background:var(--card);text-align:center;cursor:pointer;transition:background .15s}.drop span{font-size:14px;color:var(--mut)}.drop.on{background:#E6F2DF}
 .vck{display:flex;flex-wrap:wrap;gap:4px 16px}.vck .chk{margin:0}
 .au select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;width:100%}
 body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
@@ -228,6 +229,7 @@ body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
   <div class="f"><label for="fLetra">Letra</label><textarea id="fLetra" class="letra" placeholder="Cole a letra oficial ou transcreva o áudio"></textarea><div id="trBox"></div></div>
   <div class="f"><label for="fPitch">Pitching (a história da música, para as playlists)</label><textarea id="fPitch"></textarea></div>
   <div class="f"><label for="fFicha">Ficha técnica (músicos e créditos)</label><textarea id="fFicha" placeholder="Voz: … · Piano: … · Violão: … · Produção musical: … · Mixagem e master: …"></textarea></div>
+  <div class="f"><label>Números da faixa (ONErpm)</label><div id="fNums"></div></div>
   <div class="f"><label>Dados da faixa (pedido ao produtor)</label><div id="ped"></div></div>
   <div class="f"><label>Aprovação do artista</label><div id="apv"></div></div>
   <div class="acts">

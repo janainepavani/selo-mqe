@@ -169,7 +169,7 @@ function numeros(){
   const aviso=`<div class="note" style="${dias!==null&&dias<7?"border-color:var(--line)":""}"><b>${ultimo?"Números atualizados em "+quando(ultimo):"Os números ainda não foram atualizados"}</b>${dias!==null&&dias>=7?`<p style="margin:4px 0 0">Já faz ${dias} dias. Hora de atualizar: prints do Spotify for Artists, do Instagram e do YouTube${new Date().getDate()<=10?", e o relatório do mês da ONErpm":""}.</p>`:`<p style="margin:4px 0 0;color:var(--mut)">A atualização é feita à mão, toda segunda-feira.</p>`}</div>`;
   const grupos=["Streaming","Instagram","YouTube"].map(g=>`<h2 class="frh">${g}</h2><div class="mg">${METS.filter(m=>m.g===g).map(card).join("")}</div>`).join("");
   const L=recs(S.met);
-  return aviso+streamsBox()+grupos+`<section class="det"><h2 class="frh">${esc(mNome(S.met))}<span>${L.length} registros</span></h2>`+
+  return aviso+crescimento()+streamsBox()+grupos+`<section class="det"><h2 class="frh">${esc(mNome(S.met))}<span>${L.length} registros</span></h2>`+
   `<div class="fig"><svg id="chart" role="img" aria-label="Evolução de ${esc(mNome(S.met))}"></svg></div>`+
   printBox()+`<form class="bar ed" id="nform"><select id="nMet" aria-label="Métrica">${METS.map(m=>`<option value="${m.k}"${m.k===S.met?" selected":""}>${esc(m.n)}</option>`).join("")}</select><input id="nData" type="date" required aria-label="Data" style="flex:0 1 170px" value="${hoje()}"><input id="nOuv" type="number" min="0" placeholder="Valor" required aria-label="Valor" style="flex:0 1 140px"><input id="nNota" placeholder="Nota (ex.: depois do lançamento X)" aria-label="Nota"><button class="btn pri">Registrar</button></form>`+
   `${L.slice().reverse().map(n=>`<div class="pd"><div><div class="t">${nf(n.v)}</div><div style="color:var(--mut);font-size:14px">${esc([fmt(n.data),n.nota].filter(Boolean).join(" · "))}</div></div><button class="x ed" data-nrm="${esc(n.id)}" aria-label="Excluir registro">✕</button></div>`).join("")||'<p class="empty">Nenhum registro desta métrica ainda.</p>'}</section>`;
@@ -212,6 +212,7 @@ addEventListener("hashchange",route);
 
 function openSheet(f){
   editId=f?f.id:null;delArm=false;
+  { const n=$("fNums"); if(n) n.innerHTML=f?numerosDaFaixa(f):""; if(n) n.closest(".f").hidden=!f; }
   $("ftitle").textContent=f?"Editar faixa":"Nova faixa";
   $("fFrente").innerHTML=`<option value="">Sem frente</option>`+FR().map(x=>`<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join("");
   $("fFrente").value=f?(f.frente||""):S.fr;
@@ -660,7 +661,7 @@ function printBox() {
   if (!S.canEdit) return "";
   const R = S.printRes;
   return `<div class="note ed"><b>Atualizar pelo print</b><p style="color:var(--mut);margin:4px 0 8px">Mande o print da tela do Spotify for Artists, do Instagram ou do YouTube. O app lê os números e você confere antes de registrar.</p>
-  <div class="up"><select id="pPlat" aria-label="De onde é o print">${Object.entries(PLAT).map(([k, p]) => `<option value="${k}"${S.plat === k ? " selected" : ""}>${p.n}</option>`).join("")}</select><label class="btn pri">Escolher print<input type="file" id="pFile" accept="image/*" hidden></label><span id="pMsg" style="color:var(--mut);font-size:14px"></span></div>` +
+  <div class="up"><select id="pPlat" aria-label="De onde é o print">${Object.entries(PLAT).map(([k, p]) => `<option value="${k}"${S.plat === k ? " selected" : ""}>${p.n}</option>`).join("")}</select></div><label class="drop" id="pDrop"><b>Arraste o print para cá</b><span>ou cole com Ctrl+V, ou toque para escolher</span><input type="file" id="pFile" accept="image/*" hidden></label><span id="pMsg" style="color:var(--mut);font-size:14px"></span>` +
   (R ? (R.length ? `<div style="margin-top:10px">${R.map((r, i) => `<div class="pd"><input type="checkbox" data-pon="${i}" ${r.on ? "checked" : ""} aria-label="Registrar ${esc(mNome(r.k))}"><div style="flex:1"><div class="t">${esc(mNome(r.k))}</div></div><input type="number" data-pv="${i}" value="${r.v}" aria-label="Valor" style="width:130px;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:4px 8px"></div>`).join("")}<div class="bar" style="margin-top:8px"><input id="pData" type="date" value="${hoje()}" aria-label="Data do print" style="flex:0 1 170px"><button class="btn pri" id="pSalvar">Registrar</button><button class="btn" id="pLimpar">Cancelar</button></div></div>` : `<p style="margin:8px 0 0">Não achei números conhecidos nesse print. Confira se escolheu a plataforma certa, ou registre à mão abaixo.</p>`) : "") + `</div>`;
 }
 let ocrP = null;
@@ -669,16 +670,31 @@ document.addEventListener("change", async e => {
   if (e.target.dataset?.pon !== undefined && S.printRes) { S.printRes[+e.target.dataset.pon].on = e.target.checked; return; }
   if (e.target.dataset?.pv !== undefined && S.printRes) { S.printRes[+e.target.dataset.pv].v = +e.target.value; return; }
   if (e.target.id !== "pFile" || !S.canEdit) return;
-  const f = e.target.files[0]; if (!f) return; const plat = $("pPlat").value; S.plat = plat;
+  const f = e.target.files[0]; if (f) lerPrint(f);
+});
+async function lerPrint(f) {
+  if (!S.canEdit || !f || !/^image\//.test(f.type)) return;
+  const plat = $("pPlat")?.value || S.plat || "spotify"; S.plat = plat;
   const msg = t => { const el = $("pMsg"); if (el) el.textContent = t; };
   try {
     msg("Lendo o print… na primeira vez demora um pouco mais.");
     if (!ocrP) ocrP = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
     await ocrP;
     const r = await window.Tesseract.recognize(f, "por+eng");
-    S.printRes = achaMetricas(r.data.text || "", plat); render();
+    const txt = r.data.text || "";
+    let res = achaMetricas(txt, plat);
+    if (!res.length) { const t = norm(txt), outra = /instagram|contas alcan|accounts reached/.test(t) ? "instagram" : /youtube|inscritos|subscribers/.test(t) ? "youtube" : /spotify|ouvintes|listeners/.test(t) ? "spotify" : "";
+      if (outra && outra !== plat) { const r2 = achaMetricas(txt, outra); if (r2.length) { res = r2; S.plat = outra; } } }
+    S.printRes = res; render();
   } catch (x) { ocrP = null; msg("Não consegui ler o print: " + (x.message || x)); }
-});
+}
+// Arrastar o print para a área (ou para qualquer lugar da aba Números) e colar com Ctrl+V
+const temArquivo = e => [...(e.dataTransfer?.types || [])].includes("Files");
+document.addEventListener("dragover", e => { if (S.view !== "numeros" || !S.canEdit || !temArquivo(e)) return; e.preventDefault(); $("pDrop")?.classList.add("on"); });
+document.addEventListener("dragleave", e => { if (e.target.id === "pDrop") e.target.classList.remove("on"); });
+document.addEventListener("drop", e => { if (S.view !== "numeros" || !S.canEdit || !temArquivo(e)) return; e.preventDefault(); $("pDrop")?.classList.remove("on");
+  const f = [...e.dataTransfer.files].find(x => /^image\//.test(x.type)); if (f) { $("pDrop")?.scrollIntoView({ block: "center", behavior: "smooth" }); lerPrint(f); } else toast("Arraste uma imagem (o print da tela)."); });
+document.addEventListener("paste", e => { if (S.view !== "numeros" || !S.canEdit) return; const it = [...(e.clipboardData?.items || [])].find(x => /^image\//.test(x.type)); if (!it) return; e.preventDefault(); lerPrint(it.getAsFile()); });
 document.addEventListener("click", async e => {
   if (e.target.id === "pLimpar") { S.printRes = null; render(); }
   if (e.target.id === "pSalvar" && S.canEdit && S.printRes) {
@@ -1073,7 +1089,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "11/12 19h55";
+const VERSAO = "16/12 09h30";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1484,3 +1500,81 @@ document.addEventListener("click", async e => {
   try { await navigator.clipboard.writeText(item[1]); document.querySelectorAll(".one.feito .ok").forEach(x => x.textContent = ""); document.querySelectorAll(".one").forEach(x => x.classList.remove("ultimo"));
     l.classList.add("feito", "ultimo"); l.querySelector(".ok").textContent = "Copiado"; } catch (x) { toast("Não consegui copiar."); }
 });
+
+// ---------- Crescimento a partir dos relatórios da ONErpm ----------
+const pct = (a, b) => b ? Math.round((a - b) / b * 100) : null;
+const pctTxt = p => p === null ? "" : `<i class="${p >= 0 ? "up" : "dn"}">${p >= 300 ? Math.round(p / 100 + 1) + " vezes mais" : (p >= 0 ? "+" : "") + p + "%"}</i>`;
+const chaveSt = x => x.isrc || chave(x.titulo);
+// séries por mês: total, por plataforma e por faixa
+function serieSt() {
+  const M = S.streams.filter(x => x.mes && x.mes !== "*").slice().sort((a, b) => a.mes.localeCompare(b.mes));
+  return M;
+}
+function faixaDoSt(x) { const k = chave(x.titulo); return S.faixas.find(f => x.isrc && f.isrc === x.isrc) || S.faixas.find(f => chave(f.titulo) === k); }
+function barrasSVG(L, opts = {}) { // L = [{r: rótulo, v: valor, fraco: bool}]
+  if (!L.length) return "";
+  const W = 600, H = opts.h || 150, pb = 22, pt = 18, max = Math.max(...L.map(x => x.v), 1), bw = W / L.length;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(opts.rot || "Evolução por mês")}">` +
+    L.map((x, i) => { const h = (H - pb - pt) * x.v / max, y = H - pb - h;
+      return `<rect x="${(i * bw + bw * .15).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw * .7).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${x.fraco ? "#C9DDBF" : "#5BAA3C"}"><title>${esc(x.r)}: ${nf(Math.round(x.v))}</title></rect>` +
+        ((i % Math.ceil(L.length / 8) === 0 || i === L.length - 1) ? `<text x="${(i === L.length - 1 ? W - 2 : i * bw + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="${i === L.length - 1 ? "end" : "middle"}" font-size="12" fill="currentColor" opacity=".6">${esc(x.r)}</text>` : ""); }).join("") +
+    (opts.valorUlt !== false ? `<text x="${W - 2}" y="12" text-anchor="end" font-size="13" font-weight="600" fill="currentColor">${nf(Math.round(L[L.length - 1].v))}</text>` : "") + `</svg>`;
+}
+const mesCurto = k => { const [y, m] = k.split("-"); return ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"][+m - 1] + "/" + y.slice(2); };
+function crescimento() {
+  const M = serieSt(); if (M.length < 2) return "";
+  const comp = M.slice(0, -1); // o último mês importado costuma vir incompleto
+  const ult = comp[comp.length - 1], ant = comp[comp.length - 2];
+  const anoAnt = M.find(x => x.mes === (+ult.mes.slice(0, 4) - 1) + ult.mes.slice(4));
+  const L = M.slice(-24).map((x, i, a) => ({ r: mesCurto(x.mes), v: x.total || 0, fraco: i === a.length - 1 }));
+  // tendência por faixa: 3 meses completos mais recentes contra os 3 anteriores
+  const rec = comp.slice(-3), prev = comp.slice(-6, -3), soma = (lista, k) => lista.reduce((t, m) => t + ((m.faixas || {})[k]?.qtd || 0), 0);
+  const F = {}; for (const m of M) for (const x of Object.values(m.faixas || {})) { const k = chaveSt(x); F[k] ??= { ...x, k, primeiro: m.mes, total: 0 }; F[k].total += x.qtd || 0; }
+  const keyNoMes = (m, k) => Object.keys(m.faixas || {}).find(kk => chaveSt(m.faixas[kk]) === k);
+  const somaK = (lista, k) => lista.reduce((t, m) => { const kk = keyNoMes(m, k); return t + (kk ? m.faixas[kk].qtd || 0 : 0); }, 0);
+  const T = Object.values(F).map(f => ({ ...f, a: somaK(rec, f.k), b: somaK(prev, f.k) })).map(f => ({ ...f, d: f.a - f.b, p: pct(f.a, f.b) }));
+  const estreias = T.filter(f => rec.some(m => m.mes === f.primeiro)).sort((x, y) => y.a - x.a).slice(0, 5);
+  const alta = T.filter(f => f.b > 0 && f.d > 0 && !estreias.includes(f)).sort((x, y) => y.d - x.d).slice(0, 5);
+  const queda = T.filter(f => f.d < 0).sort((x, y) => x.d - y.d).slice(0, 5);
+  const linha = (f, val) => `<button class="pd stl" data-st="${esc(f.isrc || "")}" data-stt="${esc(f.titulo || "")}"><div style="flex:1"><div class="t">${esc(f.titulo)}</div><div style="color:var(--mut);font-size:13px">${nf(Math.round(f.b))} → ${nf(Math.round(f.a))} streams</div></div><b>${val}</b></button>`;
+  // concentração e plataformas
+  const totRec = rec.reduce((t, m) => t + (m.total || 0), 0), totPrev = prev.reduce((t, m) => t + (m.total || 0), 0);
+  const top5 = T.slice().sort((x, y) => y.a - x.a).slice(0, 5).reduce((t, f) => t + f.a, 0);
+  const lojas = {}; for (const m of rec) for (const [l, q] of Object.entries(m.lojas || {})) (lojas[l] ??= { a: 0, b: 0 }).a += q; for (const m of prev) for (const [l, q] of Object.entries(m.lojas || {})) (lojas[l] ??= { a: 0, b: 0 }).b += q;
+  const lojaL = Object.entries(lojas).filter(([, v]) => v.a + v.b > 0).sort((x, y) => y[1].a - x[1].a).slice(0, 6);
+  // por tema e por frente (últimos 12 meses completos), a partir das faixas do app
+  const ano = comp.slice(-12), porTema = {}, porFr = {};
+  for (const f of T) { const q = somaK(ano, f.k); if (!q) continue; const fx = faixaDoSt(f);
+    for (const t of (fx?.temas?.length ? fx.temas : ["Sem tema marcado"])) porTema[t] = (porTema[t] || 0) + q;
+    const fr = fx ? frNome(fx.frente || "") : "Fora do app"; porFr[fr] = (porFr[fr] || 0) + q; }
+  const barrasH = (O, rot) => { const E = Object.entries(O).sort((a, b) => b[1] - a[1]).slice(0, 8), mx = E[0]?.[1] || 1;
+    return E.length ? `<p style="color:var(--mut);margin:14px 0 2px;font-weight:600">${rot}</p>` + E.map(([l, q]) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(l)}</span><b>${nf(Math.round(q))}</b></div><div style="height:8px;background:var(--line);border-radius:6px"><div style="height:100%;width:${(q / mx * 100).toFixed(1)}%;background:var(--mid);border-radius:6px"></div></div></div>`).join("") : ""; };
+  return `<h2 class="frh">Crescimento (ONErpm)</h2>
+  <div class="mg">
+    <div class="mc"><span class="mn">${esc(mesNome(ult.mes))}</span><b>${nf(Math.round(ult.total || 0))}</b><span class="md">contra ${mesCurto(ant.mes)}: ${pctTxt(pct(ult.total, ant.total))}${anoAnt ? ` · contra ${mesCurto(anoAnt.mes)}: ${pctTxt(pct(ult.total, anoAnt.total))}` : ""}</span></div>
+    ${prev.length === 3 ? `<div class="mc"><span class="mn">Últimos 3 meses</span><b>${nf(Math.round(totRec))}</b><span class="md">contra os 3 anteriores: ${pctTxt(pct(totRec, totPrev))}</span></div>` : ""}
+    ${totRec ? `<div class="mc"><span class="mn">Peso das 5 mais ouvidas</span><b>${Math.round(top5 / totRec * 100)}%</b><span class="md">dos streams dos últimos 3 meses</span></div>` : ""}
+  </div>
+  <div style="background:var(--card);border-radius:12px;padding:10px;margin:8px 0">${barrasSVG(L, { rot: "Streams de música por mês" })}<p style="color:var(--mut);font-size:13px;margin:4px 0 0">Streams de música por mês. A barra clara é o último mês importado, que costuma vir incompleto, por isso a comparação usa o mês anterior a ele.</p></div>
+  ${prev.length ? `<p style="color:var(--mut);margin:12px 0 2px;font-weight:600">Plataformas: últimos 3 meses contra os 3 anteriores</p>${lojaL.map(([l, v]) => `<div class="pd" style="padding:6px 0"><div style="flex:1">${esc(l)}</div><span style="color:var(--mut);font-size:13px;margin-right:8px">${nf(Math.round(v.a))}</span><b style="min-width:56px;text-align:right">${pctTxt(pct(v.a, v.b)) || "nova"}</b></div>`).join("")}` : ""}
+  ${alta.length ? `<p style="color:var(--mut);margin:14px 0 2px;font-weight:600">Em alta (últimos 3 meses contra os 3 anteriores)</p>${alta.map(f => linha(f, pctTxt(f.p))).join("")}` : ""}
+  ${queda.length ? `<p style="color:var(--mut);margin:14px 0 2px;font-weight:600">Perdendo força</p>${queda.map(f => linha(f, pctTxt(f.p))).join("")}` : ""}
+  ${estreias.length ? `<p style="color:var(--mut);margin:14px 0 2px;font-weight:600">Estreias recentes</p>${estreias.map(f => linha({ ...f, b: 0 }, nf(Math.round(f.a)))).join("")}` : ""}
+  ${barrasH(porTema, "Streams por tema, nos últimos 12 meses (bom para pitching temático)")}
+  ${barrasH(porFr, "Streams por frente, nos últimos 12 meses")}`;
+}
+// Números dentro da ficha de cada faixa
+function numerosDaFaixa(f) {
+  const M = serieSt(); if (!f || !M.length) return `<p class="dica">Os números aparecem aqui quando a faixa estiver nos relatórios da ONErpm importados.</p>`;
+  const casa = x => (f.isrc && x.isrc === f.isrc) || chave(x.titulo) === chave(f.titulo);
+  const L = M.map(m => { const x = Object.values(m.faixas || {}).find(casa); return { mes: m.mes, v: x?.qtd || 0, redes: x?.redes || 0, lojas: x?.lojas || {} }; });
+  const ini = L.findIndex(x => x.v || x.redes); if (ini < 0) return `<p class="dica">Essa faixa ainda não aparece nos relatórios da ONErpm importados. Se o título estiver diferente no relatório, preencha o ISRC para ligar os dois.</p>`;
+  const V = L.slice(ini), tot = V.reduce((t, x) => t + x.v, 0), redes = V.reduce((t, x) => t + x.redes, 0), comp = V.slice(0, -1);
+  const melhor = comp.length ? comp.reduce((a, b) => b.v > a.v ? b : a) : V[0];
+  const r3 = comp.slice(-3).reduce((t, x) => t + x.v, 0), p3 = comp.slice(-6, -3).reduce((t, x) => t + x.v, 0);
+  const lojas = {}; for (const x of V) for (const [l, q] of Object.entries(x.lojas)) lojas[l] = (lojas[l] || 0) + q;
+  const lj = Object.entries(lojas).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([l, q]) => esc(l) + " " + Math.round(q / (tot || 1) * 100) + "%").join(" · ");
+  return `<div style="background:var(--bg);border-radius:10px;padding:8px">${barrasSVG(V.slice(-24).map((x, i, a) => ({ r: mesCurto(x.mes), v: x.v, fraco: i === a.length - 1 })), { h: 120, rot: "Streams desta faixa por mês" })}</div>
+  <p style="margin:6px 0 0;font-size:14px"><b>${nf(Math.round(tot))}</b> streams desde ${esc(mesNome(V[0].mes))}${redes ? ` · ${nf(Math.round(redes))} em vídeos nas redes` : ""}</p>
+  <p style="margin:2px 0 0;font-size:14px;color:var(--mut)">Melhor mês: ${esc(mesNome(melhor.mes))} (${nf(Math.round(melhor.v))})${p3 ? ` · últimos 3 meses contra os 3 anteriores: ${pctTxt(pct(r3, p3))}` : ""}${lj ? `<br>${lj}` : ""}</p>`;
+}
