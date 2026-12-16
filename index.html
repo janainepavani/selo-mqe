@@ -155,6 +155,7 @@ body.parc .stc{display:none}
 .ecad{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--card)}.ecad.novo{border:2px solid var(--ocre)}.ecad .mini{display:block;font-size:13px;color:var(--mut);margin:8px 0 2px}.ecad textarea,.ecad input{width:100%}.ecad .onde{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:#E3F1DC;font-size:14px;font-weight:600}
 .trprog{margin:8px 0;padding:12px;border-radius:12px;background:#E3F1DC;border-left:6px solid var(--ocre)}.trprog .tp-h{display:flex;align-items:center;gap:10px}.trprog p{margin:6px 0 0;font-size:14px}.tp-bar{height:10px;background:#fff;border-radius:6px;margin-top:8px;overflow:hidden}.tp-bar div{height:100%;background:var(--ocre);transition:width .4s}
 .spin{width:18px;height:18px;border:3px solid #fff;border-top-color:var(--mid);border-radius:50%;animation:gira 0.9s linear infinite;flex:none}@keyframes gira{to{transform:rotate(360deg)}}label.off{opacity:.5;pointer-events:none}
+.hist{border-left:3px solid var(--ocre);padding:6px 10px;margin:8px 0;background:var(--card);border-radius:0 10px 10px 0}.hist.auto{border-left-color:var(--line)}.hist .hh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}.hist p{margin:4px 0 0;white-space:pre-wrap}.m.ult{color:var(--mid);font-style:italic}
 .vck{display:flex;flex-wrap:wrap;gap:4px 16px}.vck .chk{margin:0}
 .au select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;width:100%}
 body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
@@ -234,6 +235,7 @@ body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
   </div>
   <label class="chk"><input type="checkbox" id="fEnv"> Já foi enviada para a ONErpm (vai para Próximos lançamentos)</label>
   <label class="chk"><input type="checkbox" id="fVitrine"> Mostrar para a ONErpm (as lançadas já aparecem sempre)</label>
+  <div class="f"><label>Andamento e anotações</label><div id="hist"></div></div>
   <div class="f"><label for="fNotas">Notas</label><textarea id="fNotas"></textarea></div>
   <div class="f"><label>Áudios</label><div id="arq"></div></div>
   <div class="f"><label>Vídeos</label><div id="fVid"></div></div>
@@ -254,6 +256,7 @@ body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
 </form></div>
 
 <div class="sheet" id="ver"></div>
+<div class="sheet" id="dadosSheet"></div>
 <footer class="rodape">Desenvolvido por Janaine Pavani</footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="app.js"></script>

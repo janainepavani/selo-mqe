@@ -151,7 +151,7 @@ function projetos(L){
   const g={};L.forEach(f=>{(g[f.projeto||"Sem projeto"]??=[]).push(f)});
   const ks=Object.keys(g).sort((a,b)=>a.localeCompare(b,"pt"));
   return ks.map(k=>`<section class="grp"><h2><span>${esc(k)}</span><span>${g[k].length}</span></h2>`+
-    g[k].sort((a,b)=>(a.titulo||"").localeCompare(b.titulo||"","pt")).map(f=>`<button class="it${stCls(f)}" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.compositor&&("comp. "+f.compositor),f.tipo].filter(Boolean).join(" · "))}</div>${(f.arquivos||[]).length||(f.temas||[]).length||apvStatus(f.id)?`<div class="tg">${esc([apvStatus(f.id),(f.arquivos||[]).length?"Áudio":"",...(f.temas||[])].filter(Boolean).join(" · "))}</div>`:""}${f.notas?`<div class="m">${esc(f.notas)}</div>`:""}</div><div class="r">${stBadge(f)}<span class="pill">${ETAPAS[+f.etapa]||""}</span><span class="pill d${+f.direitos||0}">${DIR[+f.direitos||0]}</span>${f.data?`<span class="m">${fmt(f.data)}</span>`:""}</div></button>`).join("")+`</section>`).join("");
+    g[k].sort((a,b)=>(a.titulo||"").localeCompare(b.titulo||"","pt")).map(f=>`<button class="it${stCls(f)}" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.compositor&&("comp. "+f.compositor),f.tipo].filter(Boolean).join(" · "))}</div>${(f.arquivos||[]).length||(f.temas||[]).length||apvStatus(f.id)?`<div class="tg">${esc([apvStatus(f.id),(f.arquivos||[]).length?"Áudio":"",...(f.temas||[])].filter(Boolean).join(" · "))}</div>`:""}${f.notas?`<div class="m">${esc(f.notas)}</div>`:""}${(()=>{const h=(f.historico||[]).filter(x=>x.texto).sort((a,b)=>b.em-a.em)[0];return h?`<div class="m ult">Última anotação (${fmt(isoD(new Date(h.em)))}): ${esc(h.texto.length>110?h.texto.slice(0,110)+"…":h.texto)}</div>`:""})()}</div><div class="r">${stBadge(f)}<span class="pill">${ETAPAS[+f.etapa]||""}</span><span class="pill d${+f.direitos||0}">${DIR[+f.direitos||0]}</span>${f.data?`<span class="m">${fmt(f.data)}</span>`:""}</div></button>`).join("")+`</section>`).join("");
 }
 
 function calendario(){
@@ -237,7 +237,7 @@ addEventListener("hashchange",route);
 
 function openSheet(f){
   editId=f?f.id:null;delArm=false;
-  S.ecadRes=null; renderEcad(f);
+  S.ecadRes=null; renderEcad(f); renderHist(f);
   { const n=$("fNums"); if(n) n.innerHTML=f?numerosDaFaixa(f):""; if(n) n.closest(".f").hidden=!f; }
   { const b=$("fStat"); if(b){ if(!f){b.hidden=true;} else { const st=statusFaixa(f); b.hidden=false; b.className="fstat "+st.s;
     b.innerHTML=st.s==="ok"?`<b>Completa</b><span>Todos os dados principais estão preenchidos.</span>`:`<b>${st.s==="nao"?"Ainda não revisada":"Incompleta"}</b><span>Falta: ${esc(st.falta.join(", "))}.${st.s==="nao"?" Quando você salvar esta ficha, ela sai do vermelho.":""}</span>`; } } }
@@ -267,6 +267,7 @@ $("form").onsubmit=async e=>{
   const id=editId||nid(),old=S.faixas.find(f=>f.id===id);
   const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),videos:fVideos.filter(v=>v.yt||v.onde||v.tipo).map(v=>({tipo:v.tipo||"Clipe oficial",yt:/^https:\/\//.test(v.yt||"")?v.yt.trim():"",onde:(v.onde||"").trim(),pub:!!v.pub,cid:!!v.cid,spot:!!v.spot})),letra:$("fLetra").value.trim(),pitch:$("fPitch").value.trim(),ficha:$("fFicha").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",vitrine:$("fVitrine").checked,plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],criado:old?.criado||Date.now(),revisadoEm:Date.now(),enviado:$("fEnv").checked?(old?.enviado||hoje()):""};
   if(old){const{id:_i,...resto}=old;for(const k in resto)if(!(k in data))data[k]=resto[k]}
+  if(old&&+old.etapa!==data.etapa)data.historico=[...(old.historico||[]),{em:Date.now(),autor:(auth.currentUser?.email||"").toLowerCase(),texto:"",de:+old.etapa,para:data.etapa,auto:true}];
   close();
   try{await db.doc("faixas/"+id).set(data);pubVitrine(id,data);if(old&&(data.videos||[]).length>(old.videos||[]).length)logAuto("Vídeo registrado: "+data.titulo+".");if(!old)logAuto("Nova faixa: "+data.titulo+(data.projeto?" ("+data.projeto+")":""));else if(+old.etapa!==data.etapa)logAuto(data.titulo+" passou para "+ETAPAS[data.etapa]+".");else if(+old.direitos!==data.direitos)logAuto(data.titulo+": direitos agora "+DIR[data.direitos].toLowerCase()+".")}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
 };
@@ -1191,7 +1192,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "16/12 12h55";
+const VERSAO = "16/12 10h10";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1304,9 +1305,16 @@ function fichaDe(r) {
   const L = [["Produção musical", r.produtor], ["Arranjo", r.arranjo], ["Gravação", r.gravacao], ["Mixagem", r.mixagem], ["Masterização", r.master], ["Estúdio", r.estudio], ["Ano da gravação", r.ano]].filter(x => (x[1] || "").trim()).map(([k, v]) => k + ": " + v.trim());
   return [(r.musicos || "").trim() ? "Músicos:\n" + r.musicos.trim() : "", L.join("\n")].filter(Boolean).join("\n");
 }
+// o que já se sabe da faixa, para preencher o formulário (meu ou do produtor)
+function preDaFaixa(f) {
+  const m = f.meta || {}, art = (f.artista || "").split(/\s+feat\.?\s+/i);
+  return { titulo: f.titulo || "", interprete: art[0] || "", ...(art[1] ? { participacao: art[1], partTipo: "feat" } : {}), compositores: (f.compositor || "").split(/\s*,\s*/).filter(Boolean).join("\n"),
+    letra: f.letra || "", isrc: f.isrc || "", idioma: "Português", pitch: f.pitch || "", dataLanc: f.data || "", ...(f.projeto ? { album: f.projeto, albumSit: "depois" } : {}),
+    videos: (f.videos || []).map(v => (v.tipo ? v.tipo + ": " : "") + (v.yt || v.onde || "")).filter(x => /https:/.test(x)).join("\n"), ...m };
+}
 async function novoPedido(f) {
   const tok = novoToken();
-  const pre = { titulo: f.titulo || "", interprete: f.artista || "", compositores: (f.compositor || "").split(/\s*,\s*/).filter(Boolean).join("\n"), letra: f.letra || "", isrc: f.isrc || "", idioma: "Português", ...(f.meta || {}) };
+  const pre = preDaFaixa(f);
   const p = { faixa: f.id, titulo: f.titulo || "", pre, status: "enviado", arquivos: [], criadoEm: Date.now(), criadoPor: (auth.currentUser?.email || "").toLowerCase(), visto: false, logado: false, aplicado: false };
   await setDoc(doc(fs, "pedidos", tok), p);
   logAuto("Dados pedidos ao produtor: " + p.titulo + ".");
@@ -1323,7 +1331,7 @@ function renderPed(f) {
       <details style="margin-top:6px"><summary style="cursor:pointer;color:var(--mid);font-weight:600">Ver o que foi preenchido</summary>${CAMPOS.filter(([k]) => (r[k] || "").trim()).map(([k, t]) => `<div class="rel-l"><span>${esc(t.split(/[:(,]/)[0])}</span><p>${esc(r[k])}</p></div>`).join("")}</details>
       ${S.canEdit ? `<div class="acts"><button type="button" class="btn${p.aplicado ? "" : " pri"}" data-pedapl="${esc(p.id)}">${p.aplicado ? "Aplicar de novo" : "Aplicar na faixa"}</button></div>` : ""}` :
     `<div class="up" style="margin-top:6px"><button type="button" class="btn" data-pedcopia="${esc(p.id)}">Copiar mensagem com o link</button></div>`}</div>`; }).join("") +
-    (S.canEdit ? `<div class="up"><button type="button" class="btn pri" id="pedEnviar">Pedir dados ao produtor</button><button type="button" class="btn" id="oneLista">Copiar dado por dado para a ONErpm</button><button type="button" class="btn" id="oneCopia">Copiar tudo de uma vez</button><button type="button" class="btn" data-zip="faixa">Baixar tudo (zip)</button>${(S.faixas.find(x => x.id === editId) || {}).projeto ? `<button type="button" class="btn" data-zip="album">Baixar o álbum inteiro (zip)</button>` : ""}<span id="pedMsg" style="color:var(--mut);font-size:14px"></span></div><div id="oneBox" hidden></div>` : "");
+    (S.canEdit ? `<div class="up"><button type="button" class="btn pri" id="dadosEu">Preencher os dados</button><button type="button" class="btn" id="pedEnviar">Pedir dados ao produtor</button><button type="button" class="btn" id="oneLista">Copiar dado por dado para a ONErpm</button><button type="button" class="btn" id="oneCopia">Copiar tudo de uma vez</button><button type="button" class="btn" data-zip="faixa">Baixar tudo (zip)</button>${(S.faixas.find(x => x.id === editId) || {}).projeto ? `<button type="button" class="btn" data-zip="album">Baixar o álbum inteiro (zip)</button>` : ""}<span id="pedMsg" style="color:var(--mut);font-size:14px"></span></div><div id="oneBox" hidden></div>` : "");
 }
 function vidsDe(txt, arqs, velhos = []) {
   const tipoDe = t => /lyric/i.test(t) ? "Lyric video" : /vivo|tv|programa/i.test(t) ? "Ao vivo / programa de TV" : /est[uú]dio|session|sess/i.test(t) ? "Sessão de estúdio" : /corte|reels?|redes|tiktok|short/i.test(t) ? "Corte para redes" : /canvas/i.test(t) ? "Canvas (Spotify)" : "Clipe oficial";
@@ -1375,10 +1383,10 @@ async function aplicaPedido(p) {
   if (novos.length) up.arquivos = [...(f.arquivos || []), ...novos.map(a => ({ nome: a.nome, tipo: ["capa", "canvas"].includes(a.tipo) ? a.tipo : "master", path: a.path, url: a.url, tam: a.tam || 0 }))];
   up.videos = vidsDe(r.videos, p.arquivos || [], f.videos || []);
   await updateDoc(doc(fs, "faixas", f.id), up);
-  await updateDoc(doc(fs, "pedidos", p.id), { aplicado: true, visto: true });
+  if (p.id) await updateDoc(doc(fs, "pedidos", p.id), { aplicado: true, visto: true });
   pubVitrine(f.id, { ...f, ...up });
-  logAuto("Dados do produtor aplicados na faixa " + (up.titulo || f.titulo) + ".");
-  toast("Dados aplicados na faixa."); const nf2 = S.faixas.find(x => x.id === f.id); if (nf2 && editId === f.id) openSheet({ ...nf2, ...up });
+  logAuto((p.id ? "Dados do produtor aplicados na faixa " : "Dados da faixa preenchidos: ") + (up.titulo || f.titulo) + ".");
+  toast(p.id ? "Dados aplicados na faixa." : "Dados salvos na faixa."); const nf2 = S.faixas.find(x => x.id === f.id); if (nf2 && editId === f.id) openSheet({ ...nf2, ...up });
 }
 function camposONErpm(f) {
   const r = f.meta || {};
@@ -1848,4 +1856,49 @@ document.addEventListener("click", async e => {
   b.disabled = true; b.textContent = "Criando…";
   try { let file = AUDIO_LOCAL[a.url]; if (!file) { const r = await baixaArq(a.url); if (!r.ok) throw 0; file = new File([await r.blob()], a.nome, { type: "audio/wav" }); } await geraLeve(f.id, file, a.path, $("upMsg")); }
   catch (x) { b.disabled = false; b.textContent = "Criar versão leve"; toast("Não consegui abrir a master guardada: " + (x.message || x)); }
+});
+
+// ---------- Preencher os dados da faixa dentro do app (o mesmo formulário do produtor) ----------
+function abreDados(f) {
+  const el = $("dadosSheet"); if (!el || !f) return;
+  el.innerHTML = `<form class="pane" id="dForm" novalidate><h3>Dados da faixa</h3><p class="dica" style="margin-top:0">${esc(f.titulo || "")}. Preencha o que você já tem. Quando pedir os dados ao produtor, ele verá tudo isto preenchido e só completa ou corrige.</p>${formDadosHTML(preDaFaixa(f))}
+    <div class="acts" style="position:sticky;bottom:0;background:var(--bg);padding:10px 0"><button type="submit" class="btn pri">Salvar dados</button><button type="button" class="btn" id="dadosFecha">Cancelar</button></div></form>`;
+  el.classList.add("open"); el.scrollTop = 0;
+}
+document.addEventListener("click", e => {
+  if (e.target.id === "dadosEu" && S.canEdit && editId) { abreDados(S.faixas.find(x => x.id === editId)); return; }
+  if (e.target.id === "dadosFecha") { $("dadosSheet").classList.remove("open"); $("dadosSheet").innerHTML = ""; }
+});
+document.addEventListener("submit", async e => {
+  if (e.target.id !== "dForm" || !$("dadosSheet")?.contains(e.target)) return; e.preventDefault();
+  const f = S.faixas.find(x => x.id === editId); if (!f || !S.canEdit) return;
+  const r = lerFormDados(); const b = e.target.querySelector("[type=submit]"); b.disabled = true; b.textContent = "Salvando…";
+  try { await aplicaPedido({ faixa: f.id, resposta: r, arquivos: [] }); $("dadosSheet").classList.remove("open"); $("dadosSheet").innerHTML = ""; }
+  catch (x) { b.disabled = false; b.textContent = "Salvar dados"; toast("Não deu certo: " + (x.code || x.message)); }
+});
+
+// ---------- Andamento: anotações de cada música (o que ouvi, o que precisa mudar, o que foi feito) ----------
+function renderHist(f) {
+  const el = $("hist"); if (!el) return;
+  if (!f) { el.innerHTML = `<p class="dica">Salve a faixa primeiro para escrever as anotações.</p>`; return; }
+  const H = (f.historico || []).slice().sort((a, b) => (b.em || 0) - (a.em || 0));
+  el.innerHTML = (S.canEdit ? `<textarea id="hTxt" rows="3" placeholder="Como está a música: o que você ouviu, o que precisa mudar, o que foi feito…"></textarea>
+    <div class="bar" style="margin-top:6px"><select id="hEtapa" aria-label="Mudar a etapa" style="flex:0 1 230px"><option value="">Manter em ${esc(ETAPAS[+f.etapa] || "")}</option>${ETAPAS.map((n, i) => i === +f.etapa ? "" : `<option value="${i}">Mudar para ${esc(n)}</option>`).join("")}</select><button type="button" class="btn pri" id="hAdd">Adicionar anotação</button></div>
+    <label class="chk" style="margin-top:4px"><input type="checkbox" id="hDiario" checked> Registrar também no Diário</label>` : "") +
+    (H.length ? H.map(h => `<div class="hist${h.auto ? " auto" : ""}"><div class="hh"><b>${fmt(isoD(new Date(h.em)))}</b> às ${String(new Date(h.em).getHours()).padStart(2, "0")}h${String(new Date(h.em).getMinutes()).padStart(2, "0")}${h.de != null && h.para != null ? `<span class="pill">${esc(ETAPAS[h.de] || "")} → ${esc(ETAPAS[h.para] || "")}</span>` : ""}${h.autor ? `<span style="color:var(--mut)">${esc(h.autor.split("@")[0])}</span>` : ""}</div>${h.texto ? `<p>${esc(h.texto)}</p>` : ""}</div>`).join("") : `<p class="dica">Nenhuma anotação ainda.</p>`);
+}
+document.addEventListener("click", async e => {
+  if (e.target.id !== "hAdd" || !S.canEdit || !editId) return;
+  const f = S.faixas.find(x => x.id === editId); if (!f) return;
+  const texto = ($("hTxt").value || "").trim(), para = $("hEtapa").value === "" ? null : +$("hEtapa").value;
+  if (!texto && para === null) { toast("Escreva a anotação ou escolha a nova etapa."); return; }
+  const h = { em: Date.now(), autor: (auth.currentUser?.email || "").toLowerCase(), texto, ...(para !== null ? { de: +f.etapa, para } : {}) };
+  const up = { historico: [...(f.historico || []), h], ...(para !== null ? { etapa: para } : {}) };
+  e.target.disabled = true;
+  try {
+    await updateDoc(doc(fs, "faixas", f.id), up); Object.assign(f, up);
+    if (para !== null) { $("fEtapa").value = para; pubVitrine(f.id, f); }
+    if ($("hDiario")?.checked || para !== null) logAuto(f.titulo + (para !== null ? " passou para " + ETAPAS[para] : "") + (texto ? (para !== null ? ". " : ": ") + texto : "") + (texto && /[.!?]$/.test(texto) ? "" : "."));
+    renderHist(f); toast("Anotação salva.");
+  } catch (x) { e.target.disabled = false; toast("Não deu certo: " + (x.code || x.message)); }
 });
