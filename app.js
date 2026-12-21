@@ -113,7 +113,7 @@ function faixas(){
   const pedR=S.pedidos.filter(p=>p.status==="respondido"&&!p.aplicado&&!p.visto);
   const banner2=pedR.length?`<div class="note"><b>${pedR.length===1?"Dados recebidos do produtor":"Dados recebidos dos produtores"}</b>${pedR.map(p=>p.tipo==="album"?`<div class="pd"><div style="flex:1"><div class="t">${esc((p.resposta||{}).album||p.titulo)} (${((p.resposta||{}).faixas||[]).length} músicas)</div><div style="color:var(--mut);font-size:14px">${esc((p.resposta||{}).nomeResp||"")} preencheu o álbum. As músicas vão para as faixas, no projeto do álbum.</div></div><button class="btn pri" data-pedapl="${esc(p.id)}">Aplicar o álbum</button></div>`:`<div class="pd"><div style="flex:1"><div class="t">${esc((p.resposta||{}).titulo||p.titulo)}</div><div style="color:var(--mut);font-size:14px">${esc((p.resposta||{}).nomeResp||"")} preencheu. Confira e aplique na faixa.</div></div><button class="btn" data-id="${esc(p.faixa)}" data-abre>Ver</button></div>`).join("")}</div>`:"";
   const novoPed=S.canEdit?`<form class="bar ed" id="pedNovo"><select id="pedTipo" aria-label="Música ou álbum" style="flex:0 1 150px"><option value="single">Música</option><option value="album">Álbum ou EP</option></select><input id="pedTit" placeholder="Nome da música ou do álbum, para pedir os dados ao produtor" aria-label="Nome"><button class="btn">Pedir dados</button></form>`:"";
-  return banner+banner2+novoPed+chipsF+`<div class="bar"><input id="q" type="search" placeholder="Buscar faixa, artista, tema ou trecho da letra" value="${esc(S.q)}" aria-label="Buscar"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${[...new Set([...temasAtivos().map(t=>t.nome),...S.faixas.flatMap(f=>f.temas||[])])].map(t=>`<option${S.tema===t?" selected":""}>${esc(t)}</option>`).join("")}</select><button class="btn pri ed" id="add">Nova faixa</button>${filtro}</div>`+
+  return banner+banner2+novoPed+chipsF+`<div class="bar"><input id="q" type="search" placeholder="Buscar faixa, artista, tema ou trecho da letra" value="${esc(S.q)}" aria-label="Buscar"><select id="temaF" aria-label="Filtrar por tema" style="flex:0 1 200px"><option value="">Todos os temas</option>${[...new Set([...temasAtivos().map(t=>t.nome),...S.faixas.flatMap(f=>f.temas||[])])].map(t=>`<option${S.tema===t?" selected":""}>${esc(t)}</option>`).join("")}</select><button class="btn pri ed" id="add">Nova faixa</button><button class="btn ed" id="addAlb">Novo álbum</button>${filtro}</div>`+
   (L.length?blocos:`<p class="empty">Nenhuma faixa ${S.q||S.etapa>=0||S.fr?"com esse filtro":"ainda"}.</p>`);
 }
 function proximos(){
@@ -153,7 +153,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-stf]
 function projetos(L){
   const g={};L.forEach(f=>{(g[f.projeto||"Sem projeto"]??=[]).push(f)});
   const ks=Object.keys(g).sort((a,b)=>a.localeCompare(b,"pt"));
-  return ks.map(k=>`<section class="grp"><h2><span>${esc(k)}</span><span>${g[k].length}</span></h2>`+
+  return ks.map(k=>`<section class="grp"><h2><span>${esc(k)}</span><span>${g[k].length}</span></h2>${k!=="Sem projeto"&&S.canEdit?`<div class="albbar"><button type="button" class="btn" data-albabre="${esc(k)}">Abrir o álbum</button><button type="button" class="btn" data-albapv="${esc(k)}">Enviar álbum para aprovação</button></div>`:""}`+
     g[k].sort((a,b)=>(a.titulo||"").localeCompare(b.titulo||"","pt")).map(f=>`<button class="it${stCls(f)}" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.compositor&&("comp. "+f.compositor),f.tipo].filter(Boolean).join(" · "))}</div>${(f.arquivos||[]).length||(f.temas||[]).length||apvStatus(f.id)?`<div class="tg">${esc([apvStatus(f.id),(f.arquivos||[]).length?"Áudio":"",...(f.temas||[])].filter(Boolean).join(" · "))}</div>`:""}${f.notas?`<div class="m">${esc(f.notas)}</div>`:""}${(()=>{const h=(f.historico||[]).filter(x=>x.texto).sort((a,b)=>b.em-a.em)[0];return h?`<div class="m ult">Última anotação (${fmt(isoD(new Date(h.em)))}): ${esc(h.texto.length>110?h.texto.slice(0,110)+"…":h.texto)}</div>`:""})()}</div><div class="r">${stBadge(f)}<span class="pill">${ETAPAS[+f.etapa]||""}</span><span class="pill d${+f.direitos||0}">${DIR[+f.direitos||0]}</span>${f.data?`<span class="m">${fmt(f.data)}</span>`:""}</div></button>`).join("")+`</section>`).join("");
 }
 
@@ -1112,20 +1112,91 @@ async function modoAprovar() {
 // ---------- Aprovação do álbum inteiro: um link, as músicas uma embaixo da outra, tocando em sequência ----------
 const snapApv = f => ({ id: f.id, titulo: f.titulo || "", artista: f.artista || "", compositor: f.compositor || "", letra: f.letra || "", ficha: f.ficha || "", isrc: f.isrc || "", data: f.data || "", num: (f.meta || {}).faixaNum || "",
   audios: (() => { const A = (f.arquivos || []).filter(x => !["capa", "canvas"].includes(x.tipo)), O = A.filter(x => x.tipo === "ouvir"); return (O.length ? O : A).slice(0, 1).map(x => ({ nome: x.nome, tipo: x.tipo, url: x.url })); })() });
-document.addEventListener("click", async e => {
-  if (e.target.id !== "apvAlbum" || !S.canEdit || !editId) return;
-  const f = S.faixas.find(x => x.id === editId); if (!f?.projeto) return;
-  const L = S.faixas.filter(x => norm(x.projeto) === norm(f.projeto) && +x.etapa !== E_RET).sort((a, b) => (+(a.meta || {}).faixaNum || 99) - (+(b.meta || {}).faixaNum || 99) || (a.titulo || "").localeCompare(b.titulo || "", "pt"));
-  const capa = L.map(x => (x.arquivos || []).find(y => y.tipo === "capa")).find(Boolean);
-  const tok = novoToken(), a = { tipo: "album", faixa: f.id, faixasIds: L.map(x => x.id), titulo: "Álbum " + f.projeto, album: f.projeto, artista: f.artista || "", albumData: (f.meta || {}).albumData || "", capa: capa?.url || "", pitch: (f.meta || {}).pitch || "", obs: f.obsArtista || "",
+async function enviaAlbumApv(projeto, msgEl) {
+  const diz = t => { if (msgEl) msgEl.textContent = t; else toast(t); };
+  const L = S.faixas.filter(x => norm(x.projeto) === norm(projeto) && +x.etapa !== E_RET).sort((a, b) => (+(a.meta || {}).faixaNum || 99) - (+(b.meta || {}).faixaNum || 99) || (a.titulo || "").localeCompare(b.titulo || "", "pt"));
+  if (!L.length) return diz("Nenhuma música neste álbum.");
+  const f = L[0], capa = L.map(x => (x.arquivos || []).find(y => y.tipo === "capa")).find(Boolean);
+  const tok = novoToken(), a = { tipo: "album", faixa: f.id, faixasIds: L.map(x => x.id), titulo: "Álbum " + projeto, album: projeto, artista: f.artista || "", albumData: L.map(x => (x.meta || {}).albumData).find(Boolean) || "", capa: capa?.url || "", pitch: L.map(x => (x.meta || {}).pitchAlbum || "").find(Boolean) || "", obs: L.map(x => x.obsArtista).find(Boolean) || "",
     faixas: L.map(snapApv), status: "enviado", criadoEm: Date.now(), criadoPor: (auth.currentUser?.email || "").toLowerCase(), visto: false, logado: false };
-  try { await setDoc(doc(fs, "aprovacoes", tok), a); } catch (x) { $("apvMsg").textContent = "Não deu certo: " + x.code; return; }
-  logAuto("Álbum enviado ao artista para aprovação: " + f.projeto + " (" + L.length + " músicas).");
+  try { await setDoc(doc(fs, "aprovacoes", tok), a); } catch (x) { return diz("Não deu certo: " + x.code); }
+  logAuto("Álbum enviado ao artista para aprovação: " + projeto + " (" + L.length + " músicas).");
   for (const x of L) if (+x.etapa < 6) { const h = { em: Date.now(), autor: (auth.currentUser?.email || "").toLowerCase(), texto: "Álbum enviado ao artista para aprovação.", de: +x.etapa, para: 6 };
     updateDoc(doc(fs, "faixas", x.id), { etapa: 6, historico: [...(x.historico || []), h] }).catch(() => {}); }
-  const msg = `Olá${a.artista ? ", " + a.artista : ""}! O álbum "${f.projeto}" está pronto para você ouvir. No link estão as ${L.length} músicas, uma embaixo da outra, com as letras e os créditos. Dá para ouvir tudo em sequência. Depois é só aprovar ou pedir ajustes por lá:\n${linkApv(tok)}`;
-  try { await navigator.clipboard.writeText(msg); $("apvMsg").textContent = "Link do álbum criado e mensagem copiada. Cole no WhatsApp ou no e-mail do artista."; } catch (x) { $("apvMsg").textContent = "Link do álbum criado: " + linkApv(tok); }
-  toast("Link do álbum criado.");
+  const semLetra = L.filter(x => !(x.letra || "").trim()).length, semAudio = L.filter(x => !(x.arquivos || []).some(y => !["capa", "canvas"].includes(y.tipo))).length;
+  const msg = `Olá${a.artista ? ", " + a.artista : ""}! O álbum "${projeto}" está pronto para você ouvir. No link estão as ${L.length} músicas, uma embaixo da outra, com as letras e os créditos. Dá para ouvir tudo em sequência. Depois é só aprovar ou pedir ajustes por lá:\n${linkApv(tok)}`;
+  const aviso = (semLetra || semAudio) ? " Atenção: " + [semAudio ? semAudio + " sem áudio" : "", semLetra ? semLetra + " sem letra" : ""].filter(Boolean).join(" e ") + "." : "";
+  try { await navigator.clipboard.writeText(msg); diz("Link do álbum criado com " + L.length + " músicas e mensagem copiada. Cole no WhatsApp do artista." + aviso); } catch (x) { diz("Link do álbum criado: " + linkApv(tok) + aviso); }
+}
+document.addEventListener("click", async e => {
+  if (e.target.id === "apvAlbum" && S.canEdit && editId) { const f = S.faixas.find(x => x.id === editId); if (f?.projeto) enviaAlbumApv(f.projeto, $("apvMsg")); return; }
+  const b = e.target.closest("[data-albapv]"); if (b && S.canEdit) { b.disabled = true; await enviaAlbumApv(b.dataset.albapv); b.disabled = false; return; }
+  const ab = e.target.closest("[data-albabre]"); if (ab && S.canEdit) { abreAlbum(ab.dataset.albabre); return; }
+  if (e.target.id === "addAlb" && S.canEdit) abreAlbum("");
+});
+// ---------- Montar ou completar um álbum de uma vez: cada música com áudio e letra ----------
+let ALB = null;
+function albLinha(t, i) {
+  const temAud = (t.arquivos || []).some(y => !["capa", "canvas"].includes(y.tipo));
+  return `<div class="trk au" data-i="${i}"><div class="two"><div class="f" style="flex:0 0 70px"><label>Nº</label><input data-a="num" value="${esc(t.num || String(i + 1))}"></div><div class="f"><label>Título da música</label><input data-a="titulo" value="${esc(t.titulo || "")}"></div></div>
+    <div class="f"><label>Áudio ${temAud ? "(já tem áudio, envie só se quiser trocar)" : "(master WAV ou MP3)"}</label><input type="file" data-a="audio" accept="audio/*,.wav,.mp3,.aif,.aiff"></div>
+    <div class="f"><label>Letra</label><textarea data-a="letra" rows="4">${esc(t.letra || "")}</textarea></div>
+    ${t.id ? "" : `<button type="button" class="btn" data-albrem="${i}">Tirar esta música</button>`}</div>`;
+}
+function abreAlbum(projeto) {
+  const L = projeto ? S.faixas.filter(x => norm(x.projeto) === norm(projeto)).sort((a, b) => (+(a.meta || {}).faixaNum || 99) - (+(b.meta || {}).faixaNum || 99) || (a.titulo || "").localeCompare(b.titulo || "", "pt")) : [];
+  const f0 = L[0] || {};
+  ALB = { projeto, faixas: L.length ? L.map(f => ({ id: f.id, titulo: f.titulo, num: (f.meta || {}).faixaNum || "", letra: f.letra || "", arquivos: f.arquivos || [] })) : [{}, {}, {}] };
+  const el = $("dadosSheet");
+  el.innerHTML = `<form class="pane" id="albForm" novalidate><h3>${projeto ? "Álbum: " + esc(projeto) : "Novo álbum"}</h3><p class="dica" style="margin-top:0">Coloque cada música com o áudio e a letra. Ao salvar, cada uma vira uma faixa dentro do álbum, e você pode mandar o álbum inteiro para o artista aprovar.</p>
+    <div class="f"><label>Nome do álbum ou EP</label><input id="albNome" value="${esc(projeto || "")}"></div>
+    <div class="two"><div class="f"><label>Artista</label><input id="albArt" value="${esc(f0.artista || "")}"></div><div class="f"><label>Frente</label><select id="albFr"><option value="">Sem frente</option>${FR().map(x => `<option value="${esc(x.id)}"${(f0.frente || S.fr) === x.id ? " selected" : ""}>${esc(x.nome)}</option>`).join("")}</select></div></div>
+    <div class="f"><label>Capa do álbum (opcional)</label><input type="file" id="albCapa" accept="image/jpeg,image/png"></div>
+    <div id="albLista">${ALB.faixas.map(albLinha).join("")}</div>
+    <button type="button" class="btn" id="albMais">+ Adicionar música</button>
+    <p class="err" id="albErr"></p><p id="albMsg" style="color:var(--mut);font-size:14px"></p>
+    <div class="acts" style="position:sticky;bottom:0;background:var(--bg);padding:10px 0"><button type="submit" class="btn pri">Salvar o álbum</button><button type="button" class="btn" id="dadosFecha">Fechar</button></div></form>`;
+  el.classList.add("open"); el.scrollTop = 0;
+}
+const lerAlbLinhas = () => [...document.querySelectorAll("#albLista .trk")].map(b => ({ i: +b.dataset.i, num: b.querySelector('[data-a="num"]').value.trim(), titulo: b.querySelector('[data-a="titulo"]').value.trim(), letra: b.querySelector('[data-a="letra"]').value.trim(), file: b.querySelector('[data-a="audio"]').files[0] }));
+document.addEventListener("click", e => {
+  if (e.target.id === "albMais" && ALB) { const L = lerAlbLinhas(); L.forEach(r => Object.assign(ALB.faixas[r.i], { titulo: r.titulo, num: r.num, letra: r.letra })); ALB.faixas.push({}); const box = $("albLista"); const d = document.createElement("div"); d.innerHTML = albLinha({}, ALB.faixas.length - 1); box.appendChild(d.firstElementChild); return; }
+  const r = e.target.closest("[data-albrem]"); if (r) r.closest(".trk").remove();
+});
+async function sobeArquivo(id, file, tipo, prog) {
+  const path = "faixas/" + id + "/" + tipo + "/" + Date.now() + "-" + file.name.replace(/[^\w.\-]+/g, "_");
+  const task = uploadBytesResumable(sref(st, path), file, { contentType: file.type || (tipo === "capa" ? "image/jpeg" : "audio/wav") });
+  await new Promise((ok, no) => task.on("state_changed", s => prog && prog(s.bytesTransferred / s.totalBytes), no, ok));
+  const url = await getDownloadURL(task.snapshot.ref); if (tipo !== "capa") AUDIO_LOCAL[url] = file;
+  return { nome: file.name, tipo, path, url, tam: file.size };
+}
+document.addEventListener("submit", async e => {
+  if (e.target.id !== "albForm" || !S.canEdit) return; e.preventDefault();
+  const nome = $("albNome").value.trim(), art = $("albArt").value.trim(), fr = $("albFr").value, err = t => $("albErr").textContent = t, msg = t => $("albMsg").textContent = t;
+  const L = lerAlbLinhas().filter(r => r.titulo || r.file || r.letra);
+  if (!nome) return err("Escreva o nome do álbum.");
+  if (!L.length) return err("Coloque pelo menos uma música.");
+  if (L.some(r => !r.titulo)) return err("Toda música precisa de um título.");
+  const b = e.target.querySelector("[type=submit]"); b.disabled = true; err("");
+  try {
+    const ids = [];
+    for (const [k, r] of L.entries()) {
+      const ex = ALB.faixas[r.i]?.id ? S.faixas.find(x => x.id === ALB.faixas[r.i].id) : null;
+      msg("Salvando " + (k + 1) + " de " + L.length + ": " + r.titulo + "…");
+      let id = ex?.id;
+      if (ex) { await updateDoc(doc(fs, "faixas", id), { titulo: r.titulo, letra: r.letra, projeto: nome, artista: art || ex.artista || "", frente: fr || ex.frente || "", meta: { ...(ex.meta || {}), faixaNum: r.num, album: nome } }); Object.assign(ex, { titulo: r.titulo, letra: r.letra, projeto: nome }); }
+      else { id = nid(); await setDoc(doc(fs, "faixas", id), { frente: fr, titulo: r.titulo, projeto: nome, artista: art, compositor: "", etapa: 1, direitos: 0, tipo: "Faixa de álbum", data: "", isrc: "", link: "", notas: "", letra: r.letra, temas: [], arquivos: [], videos: [], meta: { faixaNum: r.num, album: nome }, criado: Date.now(), fluxo: 2 }); }
+      ids.push(id);
+      if (r.file) { const a = await sobeArquivo(id, r.file, "master", p => msg("Enviando o áudio de " + r.titulo + "… " + Math.round(p * 100) + "%"));
+        const atual = S.faixas.find(x => x.id === id)?.arquivos || []; await updateDoc(doc(fs, "faixas", id), { arquivos: [...atual, a] }); const fx = S.faixas.find(x => x.id === id); if (fx) fx.arquivos = [...atual, a];
+        if (!/mp3|mpeg|aac|m4a/i.test(r.file.type + r.file.name)) { msg("Criando a versão leve de " + r.titulo + "…"); await geraLeve(id, r.file, a.path, $("albMsg")); } }
+    }
+    const capa = $("albCapa").files[0];
+    if (capa) { msg("Enviando a capa…"); const a = await sobeArquivo(ids[0], capa, "capa");
+      for (const id of ids) { const atual = (S.faixas.find(x => x.id === id)?.arquivos || []).filter(x => x.tipo !== "capa"); await updateDoc(doc(fs, "faixas", id), { arquivos: [...atual, a] }); } }
+    logAuto("Álbum " + nome + " organizado no app (" + L.length + " músicas).");
+    toast("Álbum salvo."); $("dadosSheet").classList.remove("open"); $("dadosSheet").innerHTML = ""; ALB = null;
+  } catch (x) { b.disabled = false; err("Não deu certo: " + (x.code || x.message)); }
 });
 function aprovarAlbum(a) {
   const main = $("main"), respondida = a.status !== "enviado", F = a.faixas || [];
@@ -1263,7 +1334,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "21/12 05h30";
+const VERSAO = "21/12 05h45";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
