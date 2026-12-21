@@ -154,7 +154,7 @@ function projetos(L){
   const g={};L.forEach(f=>{(g[f.projeto||"Sem projeto"]??=[]).push(f)});
   const ks=Object.keys(g).sort((a,b)=>a.localeCompare(b,"pt"));
   return ks.map(k=>`<section class="grp"><h2><span>${esc(k)}</span><span>${g[k].length}</span></h2>${k!=="Sem projeto"&&S.canEdit?`<div class="albbar"><button type="button" class="btn" data-albabre="${esc(k)}">Abrir o álbum</button><button type="button" class="btn" data-albapv="${esc(k)}">Enviar álbum para aprovação</button></div>`:""}`+
-    g[k].sort((a,b)=>(a.titulo||"").localeCompare(b.titulo||"","pt")).map(f=>`<button class="it${stCls(f)}" data-id="${esc(f.id)}"><div><div class="t">${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.compositor&&("comp. "+f.compositor),f.tipo].filter(Boolean).join(" · "))}</div>${(f.arquivos||[]).length||(f.temas||[]).length||apvStatus(f.id)?`<div class="tg">${esc([apvStatus(f.id),(f.arquivos||[]).length?"Áudio":"",...(f.temas||[])].filter(Boolean).join(" · "))}</div>`:""}${f.notas?`<div class="m">${esc(f.notas)}</div>`:""}${(()=>{const h=(f.historico||[]).filter(x=>x.texto).sort((a,b)=>b.em-a.em)[0];return h?`<div class="m ult">Última anotação (${fmt(isoD(new Date(h.em)))}): ${esc(h.texto.length>110?h.texto.slice(0,110)+"…":h.texto)}</div>`:""})()}</div><div class="r">${stBadge(f)}<span class="pill">${ETAPAS[+f.etapa]||""}</span><span class="pill d${+f.direitos||0}">${DIR[+f.direitos||0]}</span>${f.data?`<span class="m">${fmt(f.data)}</span>`:""}</div></button>`).join("")+`</section>`).join("");
+    g[k].sort((a,b)=>k==="Sem projeto"?(a.titulo||"").localeCompare(b.titulo||"","pt"):((+(a.meta||{}).faixaNum||999)-(+(b.meta||{}).faixaNum||999)||(a.titulo||"").localeCompare(b.titulo||"","pt"))).map(f=>`<button class="it${stCls(f)}" data-id="${esc(f.id)}"><div><div class="t">${k!=="Sem projeto"&&(f.meta||{}).faixaNum?`<span class="fnum">${esc(f.meta.faixaNum)}.</span> `:""}${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.compositor&&("comp. "+f.compositor),f.tipo].filter(Boolean).join(" · "))}</div>${(f.arquivos||[]).length||(f.temas||[]).length||apvStatus(f.id)?`<div class="tg">${esc([apvStatus(f.id),(f.arquivos||[]).length?"Áudio":"",...(f.temas||[])].filter(Boolean).join(" · "))}</div>`:""}${f.notas?`<div class="m">${esc(f.notas)}</div>`:""}${(()=>{const h=(f.historico||[]).filter(x=>x.texto).sort((a,b)=>b.em-a.em)[0];return h?`<div class="m ult">Última anotação (${fmt(isoD(new Date(h.em)))}): ${esc(h.texto.length>110?h.texto.slice(0,110)+"…":h.texto)}</div>`:""})()}</div><div class="r">${stBadge(f)}<span class="pill">${ETAPAS[+f.etapa]||""}</span><span class="pill d${+f.direitos||0}">${DIR[+f.direitos||0]}</span>${f.data?`<span class="m">${fmt(f.data)}</span>`:""}</div></button>`).join("")+`</section>`).join("");
 }
 
 function calendario(){
@@ -1139,7 +1139,7 @@ document.addEventListener("click", async e => {
 let ALB = null;
 function albLinha(t, i) {
   const temAud = (t.arquivos || []).some(y => !["capa", "canvas"].includes(y.tipo));
-  return `<div class="trk au" data-i="${i}"><div class="two"><div class="f" style="flex:0 0 70px"><label>Nº</label><input data-a="num" value="${esc(t.num || String(i + 1))}"></div><div class="f"><label>Título da música</label><input data-a="titulo" value="${esc(t.titulo || "")}"></div></div>
+  return `<div class="trk au" data-i="${i}"><div class="albord"><b class="albn">${i + 1}</b><button type="button" class="btn" data-albmv="-1" aria-label="Subir">Subir</button><button type="button" class="btn" data-albmv="1" aria-label="Descer">Descer</button></div><div class="f"><label>Título da música</label><input data-a="titulo" value="${esc(t.titulo || "")}"></div>
     <div class="f"><label>Áudio ${temAud ? "(já tem áudio, envie só se quiser trocar)" : "(master WAV ou MP3)"}</label><input type="file" data-a="audio" accept="audio/*,.wav,.mp3,.aif,.aiff"></div>
     <div class="f"><label>Letra</label><textarea data-a="letra" rows="4">${esc(t.letra || "")}</textarea><div class="trb"></div><span class="trm" style="color:var(--mut);font-size:14px"></span></div>
     <div class="decs"><button type="button" class="btn" data-albtr="${i}">Transcrever o áudio</button>${t.id ? `<button type="button" class="btn" data-albficha="${esc(t.id)}">Abrir a ficha completa</button>` : `<button type="button" class="btn" data-albrem="${i}">Tirar esta música</button>`}</div></div>`;
@@ -1149,7 +1149,7 @@ function abreAlbum(projeto) {
   const f0 = L[0] || {};
   ALB = { projeto, faixas: L.length ? L.map(f => ({ id: f.id, titulo: f.titulo, num: (f.meta || {}).faixaNum || "", letra: f.letra || "", arquivos: f.arquivos || [] })) : [{}, {}, {}] };
   const el = $("dadosSheet");
-  el.innerHTML = `<form class="pane" id="albForm" novalidate><h3>${projeto ? "Álbum: " + esc(projeto) : "Novo álbum"}</h3><p class="dica" style="margin-top:0">Aqui você coloca rápido o áudio e a letra de cada música. Os outros dados (compositores, ficha técnica, temas, ECAD, datas) ficam na ficha completa de cada uma: toque em <b>Abrir a ficha completa</b>, ou toque na música na lista de Faixas.</p>
+  el.innerHTML = `<form class="pane" id="albForm" novalidate><h3>${projeto ? "Álbum: " + esc(projeto) : "Novo álbum"}</h3><p class="dica" style="margin-top:0">A ordem das músicas é a ordem desta lista: use Subir e Descer para mudar. Aqui você coloca rápido o áudio e a letra de cada música. Os outros dados (compositores, ficha técnica, temas, ECAD, datas) ficam na ficha completa de cada uma: toque em <b>Abrir a ficha completa</b>, ou toque na música na lista de Faixas.</p>
     <div class="f"><label>Nome do álbum ou EP</label><input id="albNome" value="${esc(projeto || "")}"></div>
     <div class="two"><div class="f"><label>Artista</label><input id="albArt" value="${esc(f0.artista || "")}"></div><div class="f"><label>Frente</label><select id="albFr"><option value="">Sem frente</option>${FR().map(x => `<option value="${esc(x.id)}"${(f0.frente || S.fr) === x.id ? " selected" : ""}>${esc(x.nome)}</option>`).join("")}</select></div></div>
     <div class="f"><label>Capa do álbum (opcional)</label><input type="file" id="albCapa" accept="image/jpeg,image/png"></div>
@@ -1159,10 +1159,13 @@ function abreAlbum(projeto) {
     <div class="acts" style="position:sticky;bottom:0;background:var(--bg);padding:10px 0"><button type="submit" class="btn pri">Salvar o álbum</button><button type="button" class="btn" id="dadosFecha">Fechar</button></div></form>`;
   el.classList.add("open"); el.scrollTop = 0;
 }
-const lerAlbLinhas = () => [...document.querySelectorAll("#albLista .trk")].map(b => ({ i: +b.dataset.i, num: b.querySelector('[data-a="num"]').value.trim(), titulo: b.querySelector('[data-a="titulo"]').value.trim(), letra: b.querySelector('[data-a="letra"]').value.trim(), file: b.querySelector('[data-a="audio"]').files[0] }));
+const renumAlb = () => document.querySelectorAll("#albLista .trk").forEach((b, k) => { const n = b.querySelector(".albn"); if (n) n.textContent = k + 1; });
+const lerAlbLinhas = () => [...document.querySelectorAll("#albLista .trk")].map((b, k) => ({ i: +b.dataset.i, num: String(k + 1), titulo: b.querySelector('[data-a="titulo"]').value.trim(), letra: b.querySelector('[data-a="letra"]').value.trim(), file: b.querySelector('[data-a="audio"]').files[0] }));
 document.addEventListener("click", e => {
-  if (e.target.id === "albMais" && ALB) { const L = lerAlbLinhas(); L.forEach(r => Object.assign(ALB.faixas[r.i], { titulo: r.titulo, num: r.num, letra: r.letra })); ALB.faixas.push({}); const box = $("albLista"); const d = document.createElement("div"); d.innerHTML = albLinha({}, ALB.faixas.length - 1); box.appendChild(d.firstElementChild); return; }
-  const r = e.target.closest("[data-albrem]"); if (r) r.closest(".trk").remove();
+  if (e.target.id === "albMais" && ALB) { const L = lerAlbLinhas(); L.forEach(r => Object.assign(ALB.faixas[r.i], { titulo: r.titulo, num: r.num, letra: r.letra })); ALB.faixas.push({}); const box = $("albLista"); const d = document.createElement("div"); d.innerHTML = albLinha({}, ALB.faixas.length - 1); box.appendChild(d.firstElementChild); renumAlb(); return; }
+  const r = e.target.closest("[data-albrem]"); if (r) { r.closest(".trk").remove(); renumAlb(); }
+  const mv = e.target.closest("[data-albmv]"); if (mv) { const row = mv.closest(".trk"), d = +mv.dataset.albmv, alvo = d < 0 ? row.previousElementSibling : row.nextElementSibling;
+    if (alvo) { d < 0 ? alvo.before(row) : alvo.after(row); renumAlb(); row.scrollIntoView({ block: "nearest", behavior: "smooth" }); } return; }
   const fi = e.target.closest("[data-albficha]"); if (fi) { const f = S.faixas.find(x => x.id === fi.dataset.albficha); if (!f) return; $("dadosSheet").classList.remove("open"); $("dadosSheet").innerHTML = ""; ALB = null; openSheet(f); return; }
   const tb = e.target.closest("[data-albtr]"); if (tb && ALB) { (async () => {
     const row = tb.closest(".trk"), file = row.querySelector('[data-a="audio"]').files[0], t = ALB.faixas[+tb.dataset.albtr] || {};
@@ -1347,7 +1350,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "21/12 06h00";
+const VERSAO = "21/12 06h15";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
