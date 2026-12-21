@@ -528,7 +528,8 @@ async function baixaArq(url) {
   if (!r.ok) throw new Error("o arquivo respondeu com erro " + r.status);
   return r;
 } // áudios enviados nesta sessão: dá para transcrever sem baixar de novo
-const trMsg = t => { const el = $("trMsg"); if (el) el.textContent = t; };
+let TR_ALVO = null; // quando a transcrição é pedida na tela do álbum: { box, letra, msg }
+const trMsg = t => { const el = TR_ALVO?.msg || $("trMsg"); if (el) el.textContent = t; };
 function renderTr() {
   const A = (S.faixas.find(x => x.id === editId)?.arquivos || []).map((a, i) => ({ a, i })).filter(({ a }) => !["capa", "canvas"].includes(a.tipo)).sort((x, y) => (x.a.tipo === "ouvir" ? 0 : 1) - (y.a.tipo === "ouvir" ? 0 : 1));
   $("trBox").innerHTML = !S.canEdit ? "" : `<div class="up" style="margin-top:8px">${A.length ? `<select id="trSel" aria-label="Qual áudio transcrever" style="flex:0 1 240px">${A.map(({ a, i }) => `<option value="${i}">${esc((TIPO[a.tipo] || "Áudio") + ": " + a.nome)}</option>`).join("")}</select><button type="button" class="btn pri" id="trApp">Transcrever este áudio</button><label class="btn">Outro arquivo<input type="file" id="trFile" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff" hidden></label>` : `<label class="btn">Transcrever de um arquivo<input type="file" id="trFile" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff" hidden></label>`}<span id="trMsg" style="color:var(--mut);font-size:14px">Funciona melhor no computador. Na primeira vez baixa o modelo (cerca de 250 MB).</span></div>`;
@@ -564,14 +565,14 @@ function pedacos(audio, sr = 16000) {
 }
 const mmss = s => { s = Math.max(0, Math.round(s)); return s >= 60 ? Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0") + " s" : s + " s"; };
 function trProg(txt, frac, extra) {
-  const b = $("trBox"); if (!b) return; let el = $("trProg");
+  const b = TR_ALVO?.box || $("trBox"); if (!b) return; let el = $("trProg");
   if (!el) { el = document.createElement("div"); el.id = "trProg"; el.className = "trprog"; b.prepend(el); }
   el.innerHTML = `<div class="tp-h"><span class="spin" aria-hidden="true"></span><b>${esc(txt)}</b></div>${frac != null ? `<div class="tp-bar"><div style="width:${Math.max(2, Math.min(100, frac * 100)).toFixed(1)}%"></div></div>` : ""}${extra ? `<p>${esc(extra)}</p>` : ""}<p>Não feche nem atualize esta tela. Não precisa apertar de novo.</p>`;
-  document.querySelectorAll("#trApp,[data-tr],#trFile").forEach(x => { x.disabled = true; x.closest("label")?.classList.add("off"); });
+  document.querySelectorAll("#trApp,[data-tr],#trFile,[data-albtr]").forEach(x => { x.disabled = true; x.closest("label")?.classList.add("off"); });
 }
 function trFim(txt) {
   $("trProg")?.remove();
-  document.querySelectorAll("#trApp,[data-tr],#trFile").forEach(x => { x.disabled = false; x.closest("label")?.classList.remove("off"); });
+  document.querySelectorAll("#trApp,[data-tr],#trFile,[data-albtr]").forEach(x => { x.disabled = false; x.closest("label")?.classList.remove("off"); });
   trMsg(txt);
 }
 async function transcrever(buf) {
@@ -592,11 +593,11 @@ async function transcrever(buf) {
     }
     clearInterval(tick);
     const txt = partes.join("\n");
-    const L = $("fLetra"); L.value = L.value.trim() ? L.value.trim() + "\n\n" + txt : txt; autoTemas();
+    const L = TR_ALVO?.letra || $("fLetra"); L.value = L.value.trim() ? L.value.trim() + "\n\n" + txt : txt; if (!TR_ALVO) autoTemas();
     trFim(`Pronto em ${mmss((Date.now() - t0) / 1000)}. Revise a letra, corrija o que a máquina errou e toque em Salvar.`);
     toast("Transcrição pronta.");
   } catch (e) { clearInterval(tick); trFim("Não consegui transcrever: " + (e.message || e)); }
-  trBusy = false;
+  trBusy = false; TR_ALVO = null;
 }
 document.addEventListener("change", async e => {
   if (e.target.id !== "trFile" || !S.canEdit) return; const f = e.target.files[0]; if (f) transcrever(await f.arrayBuffer());
@@ -1140,15 +1141,15 @@ function albLinha(t, i) {
   const temAud = (t.arquivos || []).some(y => !["capa", "canvas"].includes(y.tipo));
   return `<div class="trk au" data-i="${i}"><div class="two"><div class="f" style="flex:0 0 70px"><label>Nº</label><input data-a="num" value="${esc(t.num || String(i + 1))}"></div><div class="f"><label>Título da música</label><input data-a="titulo" value="${esc(t.titulo || "")}"></div></div>
     <div class="f"><label>Áudio ${temAud ? "(já tem áudio, envie só se quiser trocar)" : "(master WAV ou MP3)"}</label><input type="file" data-a="audio" accept="audio/*,.wav,.mp3,.aif,.aiff"></div>
-    <div class="f"><label>Letra</label><textarea data-a="letra" rows="4">${esc(t.letra || "")}</textarea></div>
-    ${t.id ? "" : `<button type="button" class="btn" data-albrem="${i}">Tirar esta música</button>`}</div>`;
+    <div class="f"><label>Letra</label><textarea data-a="letra" rows="4">${esc(t.letra || "")}</textarea><div class="trb"></div><span class="trm" style="color:var(--mut);font-size:14px"></span></div>
+    <div class="decs"><button type="button" class="btn" data-albtr="${i}">Transcrever o áudio</button>${t.id ? `<button type="button" class="btn" data-albficha="${esc(t.id)}">Abrir a ficha completa</button>` : `<button type="button" class="btn" data-albrem="${i}">Tirar esta música</button>`}</div></div>`;
 }
 function abreAlbum(projeto) {
   const L = projeto ? S.faixas.filter(x => norm(x.projeto) === norm(projeto)).sort((a, b) => (+(a.meta || {}).faixaNum || 99) - (+(b.meta || {}).faixaNum || 99) || (a.titulo || "").localeCompare(b.titulo || "", "pt")) : [];
   const f0 = L[0] || {};
   ALB = { projeto, faixas: L.length ? L.map(f => ({ id: f.id, titulo: f.titulo, num: (f.meta || {}).faixaNum || "", letra: f.letra || "", arquivos: f.arquivos || [] })) : [{}, {}, {}] };
   const el = $("dadosSheet");
-  el.innerHTML = `<form class="pane" id="albForm" novalidate><h3>${projeto ? "Álbum: " + esc(projeto) : "Novo álbum"}</h3><p class="dica" style="margin-top:0">Coloque cada música com o áudio e a letra. Ao salvar, cada uma vira uma faixa dentro do álbum, e você pode mandar o álbum inteiro para o artista aprovar.</p>
+  el.innerHTML = `<form class="pane" id="albForm" novalidate><h3>${projeto ? "Álbum: " + esc(projeto) : "Novo álbum"}</h3><p class="dica" style="margin-top:0">Aqui você coloca rápido o áudio e a letra de cada música. Os outros dados (compositores, ficha técnica, temas, ECAD, datas) ficam na ficha completa de cada uma: toque em <b>Abrir a ficha completa</b>, ou toque na música na lista de Faixas.</p>
     <div class="f"><label>Nome do álbum ou EP</label><input id="albNome" value="${esc(projeto || "")}"></div>
     <div class="two"><div class="f"><label>Artista</label><input id="albArt" value="${esc(f0.artista || "")}"></div><div class="f"><label>Frente</label><select id="albFr"><option value="">Sem frente</option>${FR().map(x => `<option value="${esc(x.id)}"${(f0.frente || S.fr) === x.id ? " selected" : ""}>${esc(x.nome)}</option>`).join("")}</select></div></div>
     <div class="f"><label>Capa do álbum (opcional)</label><input type="file" id="albCapa" accept="image/jpeg,image/png"></div>
@@ -1162,6 +1163,18 @@ const lerAlbLinhas = () => [...document.querySelectorAll("#albLista .trk")].map(
 document.addEventListener("click", e => {
   if (e.target.id === "albMais" && ALB) { const L = lerAlbLinhas(); L.forEach(r => Object.assign(ALB.faixas[r.i], { titulo: r.titulo, num: r.num, letra: r.letra })); ALB.faixas.push({}); const box = $("albLista"); const d = document.createElement("div"); d.innerHTML = albLinha({}, ALB.faixas.length - 1); box.appendChild(d.firstElementChild); return; }
   const r = e.target.closest("[data-albrem]"); if (r) r.closest(".trk").remove();
+  const fi = e.target.closest("[data-albficha]"); if (fi) { const f = S.faixas.find(x => x.id === fi.dataset.albficha); if (!f) return; $("dadosSheet").classList.remove("open"); $("dadosSheet").innerHTML = ""; ALB = null; openSheet(f); return; }
+  const tb = e.target.closest("[data-albtr]"); if (tb && ALB) { (async () => {
+    const row = tb.closest(".trk"), file = row.querySelector('[data-a="audio"]').files[0], t = ALB.faixas[+tb.dataset.albtr] || {};
+    TR_ALVO = { box: row.querySelector(".trb"), letra: row.querySelector('[data-a="letra"]'), msg: row.querySelector(".trm") };
+    try {
+      if (file) return transcrever(await file.arrayBuffer());
+      const A = (t.arquivos || []).filter(x => !["capa", "canvas"].includes(x.tipo)), a = A.find(x => x.tipo === "ouvir") || A[0];
+      if (!a) { TR_ALVO.msg.textContent = "Escolha o áudio desta música primeiro."; TR_ALVO = null; return; }
+      if (AUDIO_LOCAL[a.url]) return transcrever(await AUDIO_LOCAL[a.url].arrayBuffer());
+      trProg("Buscando o áudio no app…", null); const res = await baixaArq(a.url); transcrever(await res.arrayBuffer());
+    } catch (x) { trFim("Não consegui abrir o áudio: " + (x.message || x)); TR_ALVO = null; }
+  })(); return; }
 });
 async function sobeArquivo(id, file, tipo, prog) {
   const path = "faixas/" + id + "/" + tipo + "/" + Date.now() + "-" + file.name.replace(/[^\w.\-]+/g, "_");
@@ -1334,7 +1347,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "21/12 05h45";
+const VERSAO = "21/12 06h00";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
