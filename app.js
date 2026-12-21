@@ -131,7 +131,7 @@ function statusFaixa(f) {
   if (!tem(f.artista)) falta.push("artista");
   if (!tem(f.compositor) && !tem(r.compositores)) falta.push("compositores");
   if (!tem(f.isrc)) falta.push("ISRC");
-  if (!tem(f.letra)) falta.push("letra");
+  if (!tem(f.letra)) falta.push("letra"); else if (!f.letraOk) falta.push("conferir a letra");
   if (!(f.temas || []).length) falta.push("temas");
   if (!tem(f.ficha) && !tem(r.musicos) && !tem(r.produtor)) falta.push("ficha técnica");
   if (!f.frente) falta.push("frente");
@@ -248,7 +248,7 @@ function openSheet(f){
   $("fFrente").innerHTML=`<option value="">Sem frente</option>`+FR().map(x=>`<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join("");
   $("fFrente").value=f?(f.frente||""):S.fr;
   $("fTitulo").value=f?.titulo||"";$("fProjeto").value=f?.projeto||"";$("fArtista").value=f?.artista||"";
-  $("fEtapa").value=f?Math.max(1,+f.etapa||0):(S.etapa>0&&S.etapa<E_ONE?S.etapa:1);$("fTopou").value=f?.topou||"";$("fDireitos").value=f?+f.direitos||0:0;
+  $("fEtapa").value=f?Math.max(1,+f.etapa||0):(S.etapa>0&&S.etapa<E_ONE?S.etapa:1);$("fTopou").value=f?.topou||"";$("fLetraOk").checked=!!f?.letraOk;$("fLetraOkInfo").textContent=f?.letraOk?"por "+(f.letraOk.por||"").split("@")[0]+" em "+fmt(isoD(new Date(f.letraOk.em))):"";$("fDireitos").value=f?+f.direitos||0:0;
   $("fCompositor").value=f?.compositor||"";$("fTipo").value=f?.tipo||"A confirmar";
   $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";$("fObsArt").value=f?.obsArtista||"";$("fObsOne").value=f?.obsOne||"";$("obsEuBox").hidden=!S.isAdmin;$("fObsEu").value=f&&S.isAdmin?((S.privado||[]).find(x=>x.id===f.id)?.texto||""):"";$("fIsrc").value=f?.isrc||"";$("fVitrine").checked=!!f?.vitrine;$("fLink").value=f?.link||"";
   $("fLetra").value=f?.letra||"";$("fDrive").value=f?.drive||"";fTemas=(f?.temas||[]).slice();fTemasOff=[];if($("tmMsg"))$("tmMsg").textContent="";
@@ -268,7 +268,7 @@ document.addEventListener("focusout",e=>{if(e.target.id==="frIn")setTimeout(()=>
 $("form").onsubmit=async e=>{
   e.preventDefault();if(!db||!S.canEdit)return;
   const id=editId||nid(),old=S.faixas.find(f=>f.id===id);
-  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,topou:$("fTopou").value,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),videos:fVideos.filter(v=>v.yt||v.onde||v.tipo).map(v=>({tipo:v.tipo||"Clipe oficial",yt:/^https:\/\//.test(v.yt||"")?v.yt.trim():"",onde:(v.onde||"").trim(),pub:!!v.pub,cid:!!v.cid,spot:!!v.spot})),letra:$("fLetra").value.trim(),pitch:$("fPitch").value.trim(),ficha:$("fFicha").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",vitrine:$("fVitrine").checked,plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],obsArtista:$("fObsArt").value.trim(),obsOne:$("fObsOne").value.trim(),criado:old?.criado||Date.now(),revisadoEm:Date.now(),enviado:old?.enviado||""};
+  const data={frente:$("fFrente").value,titulo:$("fTitulo").value.trim(),projeto:$("fProjeto").value.trim(),artista:$("fArtista").value.trim(),etapa:+$("fEtapa").value,topou:$("fTopou").value,letraOk:$("fLetraOk").checked?(old?.letraOk||{por:(auth.currentUser?.email||"").toLowerCase(),em:Date.now()}):null,direitos:+$("fDireitos").value,compositor:$("fCompositor").value.trim(),tipo:$("fTipo").value,data:$("fData").value,notas:$("fNotas").value.trim(),videos:fVideos.filter(v=>v.yt||v.onde||v.tipo).map(v=>({tipo:v.tipo||"Clipe oficial",yt:/^https:\/\//.test(v.yt||"")?v.yt.trim():"",onde:(v.onde||"").trim(),pub:!!v.pub,cid:!!v.cid,spot:!!v.spot})),letra:$("fLetra").value.trim(),pitch:$("fPitch").value.trim(),ficha:$("fFicha").value.trim(),drive:/^https:\/\//.test($("fDrive").value.trim())?$("fDrive").value.trim():"",isrc:$("fIsrc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""),link:/^https:\/\//.test($("fLink").value.trim())?$("fLink").value.trim():"",vitrine:$("fVitrine").checked,plays:old?.plays??null,playsData:old?.playsData||"",temas:fTemas.slice(),arquivos:old?.arquivos||[],obsArtista:$("fObsArt").value.trim(),obsOne:$("fObsOne").value.trim(),criado:old?.criado||Date.now(),revisadoEm:Date.now(),enviado:old?.enviado||""};
   if(old){const{id:_i,...resto}=old;for(const k in resto)if(!(k in data))data[k]=resto[k]}
   if(data.etapa===E_RET&&+old?.etapa!==E_RET)data.retida={em:Date.now(),de:old?+old.etapa:0,motivo:"",texto:""};
   if(data.etapa===E_ONE&&!old?.enviado)data.enviado=hoje();
@@ -1367,7 +1367,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "21/12 08h30";
+const VERSAO = "21/12 08h40";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 

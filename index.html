@@ -164,6 +164,7 @@ body.parc .stc{display:none}
 .alb-f textarea{width:100%;box-sizing:border-box}.alb-letra{white-space:pre-wrap;line-height:1.7;margin-top:10px;padding:10px 12px;background:var(--card);border-radius:10px}.alb-f.tocando{border-left:5px solid var(--ocre);padding-left:10px}.alb-f.tocando .frh{color:var(--mid)}
 .albbar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 .albord{display:flex;align-items:center;gap:6px;margin-bottom:6px}.albn{font-size:20px;min-width:28px;color:var(--mid)}.albord .btn{min-height:32px;padding:2px 10px;font-size:13px}.fnum{color:var(--mid);font-weight:600}
+.chk.conf{margin:8px 0 4px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card)}.chk.conf:has(input:checked){background:#E3F1DC;border-color:#B9DDA8}
 .vck{display:flex;flex-wrap:wrap;gap:4px 16px}.vck .chk{margin:0}
 .au select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;width:100%}
 body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
@@ -253,7 +254,7 @@ body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
   <div class="f"><label>Vídeos</label><div id="fVid"></div></div>
   <div class="f"><label for="fDrive">Link da pasta no Drive</label><input id="fDrive" type="url" placeholder="https://drive.google.com/…"><a id="fDriveA" class="lnk" target="_blank" rel="noopener" hidden>Abrir no Drive</a></div>
   <div class="f"><label>Temas</label><div class="tm" id="fTemas"></div><span id="tmMsg" style="color:var(--mid);font-size:14px"></span></div>
-  <div class="f"><label for="fLetra">Letra</label><textarea id="fLetra" class="letra" placeholder="Cole a letra oficial ou transcreva o áudio"></textarea><div id="trBox"></div></div>
+  <div class="f"><label for="fLetra">Letra</label><textarea id="fLetra" class="letra" placeholder="Cole a letra oficial ou transcreva o áudio"></textarea><label class="chk conf"><input type="checkbox" id="fLetraOk"> <span><b>Letra conferida</b> <span id="fLetraOkInfo" style="color:var(--mut);font-size:13px"></span></span></label><div id="trBox"></div></div>
   <div class="f"><label for="fPitch">Pitching (a história da música, para as playlists)</label><textarea id="fPitch"></textarea></div>
   <div class="f"><label for="fFicha">Ficha técnica (músicos e créditos)</label><textarea id="fFicha" placeholder="Voz: … · Piano: … · Violão: … · Produção musical: … · Mixagem e master: …"></textarea></div>
   <div class="f"><label>Números da faixa (ONErpm)</label><div id="fNums"></div></div>
