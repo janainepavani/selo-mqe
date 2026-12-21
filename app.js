@@ -450,6 +450,7 @@ async function entrar(user) {
   if (S.parceiro) { sub("vitrine", "vitrine"); sub("nums", "nums"); } else { sub("faixas", "faixas"); sub("pend", "pend"); sub("nums", "nums"); sub("frentes", "frentes"); }
   if (!S.parceiro) subs.push(onSnapshot(collection(fs, "pedidos"), s => { S.pedidos = s.docs.map(d => ({ id: d.id, ...d.data() })); processaPedidos(); if (S.view === "faixas" && S.ok) render(); if ($("sheet").classList.contains("open") && editId) renderPed(S.faixas.find(x => x.id === editId)); }, () => {}));
   if (!S.parceiro) subs.push(onSnapshot(collection(fs, "aprovacoes"), s => { S.aprov = s.docs.map(d => ({ id: d.id, ...d.data() })); processaRespostas(); if (S.view === "faixas" && S.ok) render(); if ($("sheet").classList.contains("open") && editId) renderApv(S.faixas.find(x => x.id === editId)); }, () => {}));
+  if (!S.parceiro) subs.push(onSnapshot(collection(fs, "albuns"), s => { S.albuns = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); }, () => {}));
   if (!S.parceiro) subs.push(onSnapshot(collection(fs, "metas"), s => { S.metas = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); if (S.view === "numeros" && S.ok) render(); }, () => {}));
   subs.push(onSnapshot(collection(fs, "streams"), s => { S.streams = s.docs.map(d => ({ id: d.id, ...d.data() })); if ((S.view === "numeros" || S.view === "catalogo") && S.ok) render(); }, () => {}));
   if (!S.parceiro) subs.push(onSnapshot(collection(fs, "diario"), s => { S.diario = s.docs.map(d => ({ id: d.id, ...d.data() })); if (S.view === "diario" && S.ok && !diarioDigitando()) render(); }, () => {}));
@@ -1119,7 +1120,7 @@ async function atualizaAprovs(id) {
   for (const a of S.aprov.filter(a => a.status === "enviado" && (a.faixa === id || (a.faixasIds || []).includes(id) || (a.tipo === "album" && f.projeto && norm(a.album) === norm(f.projeto))))) {
     let up;
     if (a.tipo === "album") { let F = (a.faixas || []).map(t => t.id === id ? snapApv(f) : t); if (!F.some(t => t.id === id) && +f.etapa !== E_RET) F = [...F, snapApv(f)];
-      F.sort((x, y) => (+x.num || 99) - (+y.num || 99)); up = { faixasIds: F.map(t => t.id) }; const capa = ((f.arquivos || []).find(x => x.tipo === "capa") || {}).url; up = { ...up, faixas: F, ...(capa ? { capa } : {}), atualizadoEm: Date.now() }; }
+      F.sort((x, y) => (+x.num || 99) - (+y.num || 99)); const ai = albInfo(a.album); up = { faixasIds: F.map(t => t.id), obs: ai.recado || a.obs || "", pitch: ai.pitch || a.pitch || "", albumData: ai.data || a.albumData || "" }; const capa = ((f.arquivos || []).find(x => x.tipo === "capa") || {}).url; up = { ...up, faixas: F, ...(capa ? { capa } : {}), atualizadoEm: Date.now() }; }
     else up = { ...snapUnica(f), atualizadoEm: Date.now() };
     try { await updateDoc(doc(fs, "aprovacoes", a.id), up); Object.assign(a, up); } catch (x) { console.warn("aprovação", a.id, x); }
   }
@@ -1132,7 +1133,7 @@ async function enviaAlbumApv(projeto, msgEl) {
   const L = S.faixas.filter(x => norm(x.projeto) === norm(projeto) && +x.etapa !== E_RET).sort((a, b) => (+(a.meta || {}).faixaNum || 99) - (+(b.meta || {}).faixaNum || 99) || (a.titulo || "").localeCompare(b.titulo || "", "pt"));
   if (!L.length) return diz("Nenhuma música neste álbum.");
   const f = L[0], capa = L.map(x => (x.arquivos || []).find(y => y.tipo === "capa")).find(Boolean);
-  const tok = novoToken(), a = { tipo: "album", faixa: f.id, faixasIds: L.map(x => x.id), titulo: "Álbum " + projeto, album: projeto, artista: f.artista || "", albumData: L.map(x => (x.meta || {}).albumData).find(Boolean) || "", capa: capa?.url || "", pitch: L.map(x => (x.meta || {}).pitchAlbum || "").find(Boolean) || "", obs: L.map(x => x.obsArtista).find(Boolean) || "",
+  const tok = novoToken(), a = { tipo: "album", faixa: f.id, faixasIds: L.map(x => x.id), titulo: "Álbum " + projeto, album: projeto, artista: f.artista || "", albumData: albInfo(projeto).data || L.map(x => (x.meta || {}).albumData).find(Boolean) || "", capa: capa?.url || "", pitch: albInfo(projeto).pitch || "", obs: albInfo(projeto).recado || "",
     faixas: L.map(snapApv), status: "enviado", criadoEm: Date.now(), criadoPor: (auth.currentUser?.email || "").toLowerCase(), visto: false, logado: false };
   try { await setDoc(doc(fs, "aprovacoes", tok), a); } catch (x) { return diz("Não deu certo: " + x.code); }
   logAuto("Álbum enviado ao artista para aprovação: " + projeto + " (" + L.length + " músicas).");
@@ -1149,6 +1150,8 @@ document.addEventListener("click", async e => {
   const ab = e.target.closest("[data-albabre]"); if (ab && S.canEdit) { abreAlbum(ab.dataset.albabre); return; }
   if (e.target.id === "addAlb" && S.canEdit) abreAlbum("");
 });
+const albSlug = p => norm(p || "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "album";
+const albInfo = p => (S.albuns || {})[albSlug(p)] || {};
 // ---------- Montar ou completar um álbum de uma vez: cada música com áudio e letra ----------
 let ALB = null;
 function albLinha(t, i) {
@@ -1167,6 +1170,9 @@ function abreAlbum(projeto) {
     <div class="f"><label>Nome do álbum ou EP</label><input id="albNome" value="${esc(projeto || "")}"></div>
     <div class="two"><div class="f"><label>Artista</label><input id="albArt" value="${esc(f0.artista || "")}"></div><div class="f"><label>Frente</label><select id="albFr"><option value="">Sem frente</option>${FR().map(x => `<option value="${esc(x.id)}"${(f0.frente || S.fr) === x.id ? " selected" : ""}>${esc(x.nome)}</option>`).join("")}</select></div></div>
     <div class="f"><label>Capa do álbum (opcional)</label><input type="file" id="albCapa" accept="image/jpeg,image/png"></div>
+    <div class="f"><label for="albRecado">Recado para o artista</label><textarea id="albRecado" rows="5" placeholder="Aparece no topo do link de aprovação do álbum">${esc(albInfo(projeto).recado || "")}</textarea></div>
+    <div class="two"><div class="f"><label for="albData">Lançamento do álbum</label><input type="date" id="albData" value="${esc(albInfo(projeto).data || L.map(x => (x.meta || {}).albumData).find(Boolean) || "")}"></div><div class="f"></div></div>
+    <div class="f"><label for="albPitch">Texto de apresentação do álbum (pitching)</label><textarea id="albPitch" rows="3">${esc(albInfo(projeto).pitch || "")}</textarea></div>
     <div id="albLista">${ALB.faixas.map(albLinha).join("")}</div>
     <button type="button" class="btn" id="albMais">+ Adicionar música</button>
     <p class="err" id="albErr"></p><p id="albMsg" style="color:var(--mut);font-size:14px"></p>
@@ -1226,6 +1232,8 @@ document.addEventListener("submit", async e => {
     const capa = $("albCapa").files[0];
     if (capa) { msg("Enviando a capa…"); const a = await sobeArquivo(ids[0], capa, "capa");
       for (const id of ids) { const atual = (S.faixas.find(x => x.id === id)?.arquivos || []).filter(x => x.tipo !== "capa"); await updateDoc(doc(fs, "faixas", id), { arquivos: [...atual, a] }); } }
+    await setDoc(doc(fs, "albuns", albSlug(nome)), { nome, recado: $("albRecado").value.trim(), data: $("albData").value, pitch: $("albPitch").value.trim(), em: Date.now() }, { merge: true });
+    S.albuns = { ...(S.albuns || {}), [albSlug(nome)]: { ...albInfo(nome), nome, recado: $("albRecado").value.trim(), data: $("albData").value, pitch: $("albPitch").value.trim() } };
     for (const id of ids) await atualizaAprovs(id);
     logAuto("Álbum " + nome + " organizado no app (" + L.length + " músicas).");
     toast("Álbum salvo."); $("dadosSheet").classList.remove("open"); $("dadosSheet").innerHTML = ""; ALB = null;
@@ -1367,7 +1375,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "21/12 08h40";
+const VERSAO = "21/12 09h05";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
