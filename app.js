@@ -1030,7 +1030,7 @@ function badgeEq() { const okE = new Set(S.allowed.map(a => a.id)); const np = S
 // ---------- Aprovação do artista: link sem login para ouvir a master e conferir os dados ----------
 const WHATS = "5541998771712";
 const APV = { enviado: "Aguardando o artista", aprovado: "Aprovada pelo artista", ajustes: "Artista pediu ajustes" };
-const apvDe = id => S.aprov.filter(a => a.faixa === id).sort((a, b) => (b.criadoEm || 0) - (a.criadoEm || 0));
+const apvDe = id => S.aprov.filter(a => a.faixa === id || (a.faixasIds || []).includes(id)).sort((a, b) => (b.criadoEm || 0) - (a.criadoEm || 0));
 const apvStatus = id => { const a = apvDe(id)[0]; return a ? APV[a.status] || "" : ""; };
 const novoToken = () => { const b = new Uint8Array(24); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const linkApv = t => location.origin + location.pathname + "?aprovar=" + t;
@@ -1041,7 +1041,7 @@ function renderApv(f) {
   el.innerHTML = L.map(a => `<div class="au"><div class="h"><b>${APV[a.status] || a.status}</b><span style="color:var(--mut)">enviado em ${fmt(isoD(new Date(a.criadoEm || Date.now())))}</span></div>
     ${a.status !== "enviado" ? `<p style="margin:6px 0 0">${esc(a.nomeResp || "")}${a.respondidoEm ? " em " + fmt(isoD(new Date(a.respondidoEm))) : ""}${(a.itens || []).length ? ". Conferiu: " + esc(a.itens.join(", ")) : ""}</p>${a.comentario ? `<p style="margin:6px 0 0;white-space:pre-wrap"><b>Comentário:</b> ${esc(a.comentario)}</p>` : ""}` :
     `<div class="up" style="margin-top:6px"><button type="button" class="btn" data-apvcopia="${esc(a.id)}">Copiar mensagem com o link</button></div>`}</div>`).join("") +
-    (S.canEdit ? `<div class="up"><button type="button" class="btn pri" id="apvEnviar">Enviar para aprovação do artista</button><span id="apvMsg" style="color:var(--mut);font-size:14px">Salve antes as mudanças. O artista recebe a faixa como está agora.</span></div>` : "");
+    (S.canEdit ? `<div class="up"><button type="button" class="btn pri" id="apvEnviar">Enviar esta música para aprovação</button>${f.projeto ? `<button type="button" class="btn" id="apvAlbum">Enviar o álbum inteiro (${S.faixas.filter(x => norm(x.projeto) === norm(f.projeto) && +x.etapa !== E_RET).length} músicas)</button>` : ""}<span id="apvMsg" style="color:var(--mut);font-size:14px">Salve antes as mudanças. O artista recebe a faixa como está agora.</span></div>` : "");
 }
 function msgApv(a) { return `Olá${a.artista ? ", " + a.artista : ""}! A faixa "${a.titulo}" está pronta. Ouça a música e confira a letra, a ficha técnica e o plano de lançamento neste link. Depois é só aprovar ou pedir ajustes por lá:\n${linkApv(a.id)}`; }
 document.addEventListener("click", async e => {
@@ -1082,6 +1082,7 @@ async function modoAprovar() {
   let a;
   try { const d = await getDoc(doc(fs, "aprovacoes", TOK)); if (!d.exists()) throw 0; a = d.data(); }
   catch (x) { main.innerHTML = `<div class="gate"><h2>Link não encontrado</h2><p>Este link de aprovação não existe ou foi apagado. Fale com a Janaine.</p></div>`; return; }
+  if (a.tipo === "album") return aprovarAlbum(a);
   const sec = (k, titulo, corpo) => corpo ? `<section class="apv-s"><h2 class="frh">${titulo}</h2>${corpo}<label class="chk" style="margin-top:8px"><input type="checkbox" data-item="${k}"> Está correto</label></section>` : "";
   const dados = [a.artista && ["Intérprete", a.artista], a.compositor && ["Compositor", a.compositor], a.isrc && ["ISRC", a.isrc], a.data && ["Lançamento previsto", fmt(a.data)]].filter(Boolean);
   const respondida = a.status !== "enviado";
@@ -1106,6 +1107,63 @@ async function modoAprovar() {
     catch (x) { return err("Não consegui enviar. Tente de novo em instantes."); }
     const txt = `Olá, Janaine! Aqui é ${nome}. ${ok ? "Aprovei" : "Pedi ajustes em"} a faixa "${a.titulo}" no app do selo.${com ? " " + com : ""}`;
     main.innerHTML = `<div class="gate"><h2>${ok ? "Faixa aprovada" : "Pedido de ajustes enviado"}</h2><p>Obrigada, ${esc(nome)}! A Janaine já recebeu a sua resposta no app.</p><div class="acts"><a class="btn pri" style="text-decoration:none;display:inline-flex;align-items:center" href="https://wa.me/${WHATS}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Avisar a Janaine no WhatsApp</a></div><p style="color:var(--mut);font-size:14px">WhatsApp: (41) 99877-1712</p></div>`;
+  });
+}
+// ---------- Aprovação do álbum inteiro: um link, as músicas uma embaixo da outra, tocando em sequência ----------
+const snapApv = f => ({ id: f.id, titulo: f.titulo || "", artista: f.artista || "", compositor: f.compositor || "", letra: f.letra || "", ficha: f.ficha || "", isrc: f.isrc || "", data: f.data || "", num: (f.meta || {}).faixaNum || "",
+  audios: (() => { const A = (f.arquivos || []).filter(x => !["capa", "canvas"].includes(x.tipo)), O = A.filter(x => x.tipo === "ouvir"); return (O.length ? O : A).slice(0, 1).map(x => ({ nome: x.nome, tipo: x.tipo, url: x.url })); })() });
+document.addEventListener("click", async e => {
+  if (e.target.id !== "apvAlbum" || !S.canEdit || !editId) return;
+  const f = S.faixas.find(x => x.id === editId); if (!f?.projeto) return;
+  const L = S.faixas.filter(x => norm(x.projeto) === norm(f.projeto) && +x.etapa !== E_RET).sort((a, b) => (+(a.meta || {}).faixaNum || 99) - (+(b.meta || {}).faixaNum || 99) || (a.titulo || "").localeCompare(b.titulo || "", "pt"));
+  const capa = L.map(x => (x.arquivos || []).find(y => y.tipo === "capa")).find(Boolean);
+  const tok = novoToken(), a = { tipo: "album", faixa: f.id, faixasIds: L.map(x => x.id), titulo: "Álbum " + f.projeto, album: f.projeto, artista: f.artista || "", albumData: (f.meta || {}).albumData || "", capa: capa?.url || "", pitch: (f.meta || {}).pitch || "", obs: f.obsArtista || "",
+    faixas: L.map(snapApv), status: "enviado", criadoEm: Date.now(), criadoPor: (auth.currentUser?.email || "").toLowerCase(), visto: false, logado: false };
+  try { await setDoc(doc(fs, "aprovacoes", tok), a); } catch (x) { $("apvMsg").textContent = "Não deu certo: " + x.code; return; }
+  logAuto("Álbum enviado ao artista para aprovação: " + f.projeto + " (" + L.length + " músicas).");
+  for (const x of L) if (+x.etapa < 6) { const h = { em: Date.now(), autor: (auth.currentUser?.email || "").toLowerCase(), texto: "Álbum enviado ao artista para aprovação.", de: +x.etapa, para: 6 };
+    updateDoc(doc(fs, "faixas", x.id), { etapa: 6, historico: [...(x.historico || []), h] }).catch(() => {}); }
+  const msg = `Olá${a.artista ? ", " + a.artista : ""}! O álbum "${f.projeto}" está pronto para você ouvir. No link estão as ${L.length} músicas, uma embaixo da outra, com as letras e os créditos. Dá para ouvir tudo em sequência. Depois é só aprovar ou pedir ajustes por lá:\n${linkApv(tok)}`;
+  try { await navigator.clipboard.writeText(msg); $("apvMsg").textContent = "Link do álbum criado e mensagem copiada. Cole no WhatsApp ou no e-mail do artista."; } catch (x) { $("apvMsg").textContent = "Link do álbum criado: " + linkApv(tok); }
+  toast("Link do álbum criado.");
+});
+function aprovarAlbum(a) {
+  const main = $("main"), respondida = a.status !== "enviado", F = a.faixas || [];
+  const bloco = (t, i) => { const au = (t.audios || []).find(x => /^https:\/\//.test(x.url));
+    return `<section class="apv-s alb-f" data-i="${i}"><h2 class="frh">${t.num || i + 1}. ${esc(t.titulo)}</h2>
+    ${au ? `<audio controls controlsList="nodownload" oncontextmenu="return false" preload="none" src="${esc(au.url)}" data-alb="${i}" style="width:100%"></audio>` : `<p class="dica">Áudio ainda não disponível.</p>`}
+    ${(t.letra || "").trim() ? `<div class="alb-letra">${esc(t.letra)}</div>` : `<p class="dica">Letra ainda não cadastrada.</p>`}
+    <details style="margin-top:8px"><summary>Créditos e dados</summary><div class="rel-l"><span>Intérprete</span><p>${esc(t.artista || "")}</p></div>${t.compositor ? `<div class="rel-l"><span>Compositor</span><p>${esc(t.compositor)}</p></div>` : ""}${t.isrc ? `<div class="rel-l"><span>ISRC</span><p>${esc(t.isrc)}</p></div>` : ""}${t.ficha ? `<div style="white-space:pre-wrap;line-height:1.6;margin-top:6px">${esc(t.ficha)}</div>` : ""}</details>
+    ${respondida ? "" : `<label class="chk" style="margin-top:8px"><input type="checkbox" data-item="${esc(t.titulo)}"> Esta música está correta</label><textarea data-ajuste="${esc(t.titulo)}" rows="2" placeholder="Algum ajuste nesta música? (opcional)" style="margin-top:6px"></textarea>`}</section>`; };
+  main.innerHTML = `<div class="rel"><div class="rel-cab"><img src="logo.png" alt="Músicas que Evangelizam"><div><div class="rel-t">Aprovação do álbum</div><div>${esc(a.album || "")}</div></div></div>
+  ${respondida ? `<div class="note" style="margin-top:14px"><b>Obrigada!</b> Este álbum já foi ${a.status === "aprovado" ? "aprovado" : "devolvido com pedido de ajustes"}${a.nomeResp ? " por " + esc(a.nomeResp) : ""}.</div>` : ""}
+  ${(a.obs || "").trim() ? `<div class="note" style="margin-top:14px"><b>Recado da Janaine</b><p style="margin:4px 0 0;white-space:pre-wrap">${esc(a.obs)}</p></div>` : ""}
+  ${a.capa && /^https:/.test(a.capa) ? `<img src="${esc(a.capa)}" alt="Capa" style="width:100%;max-width:320px;border-radius:12px;display:block;margin:14px auto 4px">` : ""}
+  <p style="margin:14px 0">São ${F.length} músicas, uma embaixo da outra. Toque em <b>Ouvir o álbum inteiro</b> e as músicas tocam em sequência, com a letra de cada uma. Marque as que estão corretas e escreva o que precisar mudar.</p>
+  <div class="acts" style="margin-bottom:8px"><button class="btn pri" id="albPlay">Ouvir o álbum inteiro</button></div>
+  ${F.map(bloco).join("")}
+  ${(a.albumData || a.pitch) ? `<section class="apv-s"><h2 class="frh">Plano de lançamento</h2>${a.albumData ? `<div class="rel-l"><span>Data</span><p>Lançamento do álbum previsto para ${fmt(a.albumData)}.</p></div>` : ""}${a.pitch ? `<div class="rel-l"><span>Texto de apresentação</span><p style="white-space:pre-wrap">${esc(a.pitch)}</p></div>` : ""}${respondida ? "" : `<label class="chk" style="margin-top:8px"><input type="checkbox" data-item="Plano de lançamento"> Está correto</label>`}</section>` : ""}
+  ${respondida ? "" : `<section class="apv-s"><div class="f"><label for="aNome">Seu nome</label><input id="aNome" autocomplete="name"></div><div class="f"><label for="aCom">Comentário geral (se tiver)</label><textarea id="aCom"></textarea></div>
+  <p class="err" id="aErr"></p><div class="acts"><button class="btn pri" id="aOk">Aprovar o álbum</button><button class="btn" id="aAjuste">Pedir ajustes</button></div></section>`}
+  <div class="rel-pe">Selo Músicas que Evangelizam · TV Evangelizar</div></div>`;
+  const aud = [...main.querySelectorAll("audio[data-alb]")];
+  const toca = k => { const el = aud[k]; if (!el) return; aud.forEach(x => { if (x !== el) x.pause(); }); el.closest(".alb-f").scrollIntoView({ behavior: "smooth", block: "start" }); el.play().catch(() => {}); };
+  aud.forEach((el, k) => { el.addEventListener("play", () => { aud.forEach(x => { if (x !== el) x.pause(); }); main.querySelectorAll(".alb-f").forEach(s => s.classList.toggle("tocando", s === el.closest(".alb-f"))); });
+    el.addEventListener("ended", () => toca(k + 1)); });
+  main.addEventListener("click", async e => {
+    if (e.target.id === "albPlay") { toca(0); return; }
+    if (e.target.id !== "aOk" && e.target.id !== "aAjuste") return;
+    const nome = $("aNome").value.trim(), err = t => $("aErr").textContent = t;
+    const itens = [...main.querySelectorAll("[data-item]")].filter(x => x.checked).map(x => x.dataset.item), todos = main.querySelectorAll("[data-item]").length;
+    const ajustes = [...main.querySelectorAll("[data-ajuste]")].filter(x => x.value.trim()).map(x => x.dataset.ajuste + ": " + x.value.trim());
+    const com = [...ajustes, $("aCom").value.trim()].filter(Boolean).join("\n").slice(0, 4000);
+    if (!nome) return err("Escreva o seu nome.");
+    const ok = e.target.id === "aOk";
+    if (ok && itens.length < todos) return err("Para aprovar o álbum, marque todas as músicas como corretas. Se alguma precisa mudar, escreva o ajuste nela e toque em Pedir ajustes.");
+    if (!ok && !com) return err("Escreva o que precisa ajustar, na música ou no comentário geral.");
+    try { await updateDoc(doc(fs, "aprovacoes", TOK), { status: ok ? "aprovado" : "ajustes", nomeResp: nome, comentario: com, itens, respondidoEm: Date.now() }); }
+    catch (x) { return err("Não consegui enviar. Tente de novo em instantes."); }
+    main.innerHTML = `<div class="gate"><h2>${ok ? "Álbum aprovado" : "Pedido de ajustes enviado"}</h2><p>Obrigada, ${esc(nome)}! A Janaine já recebeu a sua resposta no app.</p></div>`;
   });
 }
 if (TOK) modoAprovar();
@@ -1205,7 +1263,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "16/12 12h30";
+const VERSAO = "21/12 05h30";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
