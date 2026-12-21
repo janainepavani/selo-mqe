@@ -150,11 +150,16 @@ function stChips(L) {
   return `<div class="stc${naj ? " c5" : ""}">${[["", "Todas", L.length], ["nao", "Não revisadas", n.nao], ["inc", "Incompletas", n.inc], ["ok", "Completas", n.ok], ...(naj ? [["aj", "Retidas", naj]] : [])].map(([k, t, q]) => `<button type="button" class="stchip ${k}${(S.stF || "") === k ? " on" : ""}" data-stf="${k}"><b>${q}</b><span>${t}</span></button>`).join("")}</div>`;
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-stf]"); if (!b) return; S.stF = b.dataset.stf; render(); });
+let RECOLHE=(()=>{try{return new Set(JSON.parse(localStorage.getItem("mqeRecolhe")||"[]"))}catch(x){return new Set()}})();
+const salvaRecolhe=()=>{try{localStorage.setItem("mqeRecolhe",JSON.stringify([...RECOLHE]))}catch(x){}};
+document.addEventListener("click",e=>{const t=e.target.closest("[data-grp]");if(t){const k=t.dataset.grp;RECOLHE.has(k)?RECOLHE.delete(k):RECOLHE.add(k);salvaRecolhe();render();return}
+  const ta=e.target.closest("[data-grpall]");if(ta){const ks=[...document.querySelectorAll("[data-grp]")].map(x=>x.dataset.grp);if(ta.dataset.grpall==="1")ks.forEach(k=>RECOLHE.add(k));else ks.forEach(k=>RECOLHE.delete(k));salvaRecolhe();render();}});
 function projetos(L){
   const g={};L.forEach(f=>{(g[f.projeto||"Sem projeto"]??=[]).push(f)});
   const ks=Object.keys(g).sort((a,b)=>a.localeCompare(b,"pt"));
-  return ks.map(k=>`<section class="grp"><h2><span>${esc(k)}</span><span>${g[k].length}</span></h2>${k!=="Sem projeto"&&S.canEdit?`<div class="albbar"><button type="button" class="btn" data-albabre="${esc(k)}">Abrir o álbum</button><button type="button" class="btn" data-albapv="${esc(k)}">Enviar álbum para aprovação</button></div>`:""}`+
-    g[k].sort((a,b)=>k==="Sem projeto"?(a.titulo||"").localeCompare(b.titulo||"","pt"):((+(a.meta||{}).faixaNum||999)-(+(b.meta||{}).faixaNum||999)||(a.titulo||"").localeCompare(b.titulo||"","pt"))).map(f=>`<button class="it${stCls(f)}" data-id="${esc(f.id)}"><div><div class="t">${k!=="Sem projeto"&&(f.meta||{}).faixaNum?`<span class="fnum">${esc(f.meta.faixaNum)}.</span> `:""}${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.compositor&&("comp. "+f.compositor),f.tipo].filter(Boolean).join(" · "))}</div>${(f.arquivos||[]).length||(f.temas||[]).length||apvStatus(f.id)?`<div class="tg">${esc([apvStatus(f.id),(f.arquivos||[]).length?"Áudio":"",...(f.temas||[])].filter(Boolean).join(" · "))}</div>`:""}${f.notas?`<div class="m">${esc(f.notas)}</div>`:""}${(()=>{const h=(f.historico||[]).filter(x=>x.texto).sort((a,b)=>b.em-a.em)[0];return h?`<div class="m ult">Última anotação (${fmt(isoD(new Date(h.em)))}): ${esc(h.texto.length>110?h.texto.slice(0,110)+"…":h.texto)}</div>`:""})()}</div><div class="r">${stBadge(f)}<span class="pill">${ETAPAS[+f.etapa]||""}</span><span class="pill d${+f.direitos||0}">${DIR[+f.direitos||0]}</span>${f.data?`<span class="m">${fmt(f.data)}</span>`:""}</div></button>`).join("")+`</section>`).join("");
+  const busca=!!(S.q||S.tema);
+  return (ks.length>1?`<div class="grpall"><button type="button" class="btn" data-grpall="1">Recolher todos</button><button type="button" class="btn" data-grpall="0">Abrir todos</button></div>`:"")+ks.map(k=>{const fecha=RECOLHE.has(k)&&!busca;return `<section class="grp${fecha?" fechado":""}"><h2><button type="button" class="grpt" data-grp="${esc(k)}" aria-expanded="${!fecha}"><span class="seta">${fecha?"▸":"▾"}</span> ${esc(k)}</button><span>${g[k].length}</span></h2>${!fecha&&k!=="Sem projeto"&&S.canEdit?`<div class="albbar"><button type="button" class="btn" data-albabre="${esc(k)}">Abrir o álbum</button><button type="button" class="btn" data-albapv="${esc(k)}">Enviar álbum para aprovação</button></div>`:""}`+(fecha?"":
+    g[k].sort((a,b)=>k==="Sem projeto"?(a.titulo||"").localeCompare(b.titulo||"","pt"):((+(a.meta||{}).faixaNum||999)-(+(b.meta||{}).faixaNum||999)||(a.titulo||"").localeCompare(b.titulo||"","pt"))).map(f=>`<button class="it${stCls(f)}" data-id="${esc(f.id)}"><div><div class="t">${k!=="Sem projeto"&&(f.meta||{}).faixaNum?`<span class="fnum">${esc(f.meta.faixaNum)}.</span> `:""}${esc(f.titulo)}</div><div class="m">${esc([f.artista,f.compositor&&("comp. "+f.compositor),f.tipo].filter(Boolean).join(" · "))}</div>${(f.arquivos||[]).length||(f.temas||[]).length||apvStatus(f.id)?`<div class="tg">${esc([apvStatus(f.id),(f.arquivos||[]).length?"Áudio":"",...(f.temas||[])].filter(Boolean).join(" · "))}</div>`:""}${f.notas?`<div class="m">${esc(f.notas)}</div>`:""}${(()=>{const h=(f.historico||[]).filter(x=>x.texto).sort((a,b)=>b.em-a.em)[0];return h?`<div class="m ult">Última anotação (${fmt(isoD(new Date(h.em)))}): ${esc(h.texto.length>110?h.texto.slice(0,110)+"…":h.texto)}</div>`:""})()}</div><div class="r">${stBadge(f)}<span class="pill">${ETAPAS[+f.etapa]||""}</span><span class="pill d${+f.direitos||0}">${DIR[+f.direitos||0]}</span>${f.data?`<span class="m">${fmt(f.data)}</span>`:""}</div></button>`).join(""))+`</section>`}).join("");
 }
 
 function calendario(){
@@ -1375,7 +1380,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "21/12 09h10";
+const VERSAO = "21/12 09h20";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
