@@ -91,7 +91,7 @@ main{padding:18px 0 40px}
 .it .m{color:var(--mut);font-size:14px}
 .it .r{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
 .pill{font-size:13px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
-.pill.d0{color:var(--warn);border-color:currentColor}.pill.d1{color:var(--ocre);border-color:currentColor}.pill.d2{color:var(--ok);border-color:currentColor}
+.pill.d0{color:var(--warn);border-color:currentColor}.pill.d1{color:var(--ocre);border-color:currentColor}.pill.d2{color:var(--ok);border-color:currentColor}.d3{color:#B42318;border-color:currentColor}.d4{color:var(--ocre);border-color:currentColor}.d5{color:var(--ok);border-color:currentColor}
 .empty{padding:30px 4px;color:var(--mut)}
 .frh{font-size:22px;margin:30px 0 0;padding-bottom:6px;border-bottom:2px solid var(--ocre);display:flex;justify-content:space-between;gap:8px}
 .frh span{color:var(--mut);font-weight:500}
@@ -229,7 +229,7 @@ body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
   </div>
   <div class="two">
     <div class="f"><label for="fEtapa">Etapa</label><select id="fEtapa"></select></div>
-    <div class="f"><label for="fDireitos">Direitos</label><select id="fDireitos"><option value="0">Pendente</option><option value="1">Em liberação</option><option value="2">Liberado</option></select></div>
+    <div class="f"><label for="fDireitos">Direitos</label><select id="fDireitos"><optgroup label="Música de terceiros: precisa de liberação"><option value="0">Liberação pendente (ainda não pedi)</option><option value="1">Liberação pedida (aguardando)</option><option value="2">Liberado</option><option value="3">Não liberado</option></optgroup><optgroup label="Obra própria ou domínio público: sem liberação"><option value="4">Só cadastrar (falta o cadastro)</option><option value="5">Cadastrada</option></optgroup></select></div>
   </div>
   <div class="f"><label for="fTopou">O artista topou lançar pelo selo?</label><select id="fTopou"><option value="">Ainda não conversamos</option><option value="conversando">Conversando</option><option value="sim">Topou</option><option value="nao">Não topou</option></select><p class="dica">Pode marcar a qualquer momento. Se ele já topou, a música pula a etapa Conversa com o artista.</p></div>
   <div class="two">

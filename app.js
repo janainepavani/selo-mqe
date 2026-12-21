@@ -57,7 +57,7 @@ const db = {
 const ETAPAS=["Para ouvir","Curadoria","Pós-produção","Aprovação final","Conversa com o artista","Planejar lançamento","Aprovação do artista","Com a ONErpm","Lançada","Retida"];
 const E_ONE=7,E_LANC=8,E_RET=9; // 0 a 6: em trabalho · 7: enviada à ONErpm (Próximos lançamentos) · 8: Catálogo · 9: Retida, separada
 const emTrabalho=f=>+f.etapa<E_ONE; // a etapa 0 (Para ouvir) foi juntada com a Curadoria e não aparece mais
-const DIR=["Pendente","Em liberação","Liberado"];
+const DIR=["Liberação pendente","Liberação pedida","Liberado","Não liberado","Só cadastrar","Cadastrada"]; // 0 a 3: música de terceiros · 4 e 5: obra própria, sem liberação
 const MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
 const TOK = new URLSearchParams(location.search).get("aprovar");
 const TOKD = new URLSearchParams(location.search).get("dados");
@@ -1352,7 +1352,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "21/12 07h00";
+const VERSAO = "21/12 08h15";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
