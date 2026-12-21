@@ -275,7 +275,7 @@ $("form").onsubmit=async e=>{
   if(old&&+old.etapa!==data.etapa)data.historico=[...(data.historico||old.historico||[]),{em:Date.now(),autor:(auth.currentUser?.email||"").toLowerCase(),texto:"",de:+old.etapa,para:data.etapa,auto:true}];
   close();
   if(S.isAdmin){const eu=$("fObsEu").value.trim(),ant=(S.privado||[]).find(x=>x.id===id)?.texto||"";if(eu!==ant)setDoc(doc(fs,"privado",id),{texto:eu,em:Date.now()}).catch(()=>toast("A observação só para você não foi salva. Falta colar as regras novas do Firestore."));}
-  try{await db.doc("faixas/"+id).set(data);pubVitrine(id,data);if(old&&(data.videos||[]).length>(old.videos||[]).length)logAuto("Vídeo registrado: "+data.titulo+".");if(!old)logAuto("Nova faixa: "+data.titulo+(data.projeto?" ("+data.projeto+")":""));else if(+old.etapa!==data.etapa)logAuto(data.titulo+" passou para "+ETAPAS[data.etapa]+".");else if(+old.direitos!==data.direitos)logAuto(data.titulo+": direitos agora "+DIR[data.direitos].toLowerCase()+".")}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
+  try{await db.doc("faixas/"+id).set(data);pubVitrine(id,data);setTimeout(()=>atualizaAprovs(id),300);if(old&&(data.videos||[]).length>(old.videos||[]).length)logAuto("Vídeo registrado: "+data.titulo+".");if(!old)logAuto("Nova faixa: "+data.titulo+(data.projeto?" ("+data.projeto+")":""));else if(+old.etapa!==data.etapa)logAuto(data.titulo+" passou para "+ETAPAS[data.etapa]+".");else if(+old.direitos!==data.direitos)logAuto(data.titulo+": direitos agora "+DIR[data.direitos].toLowerCase()+".")}catch(err){$("sum").textContent="Não consegui salvar. Tente de novo."}
 };
 $("fDel").onclick=async()=>{
   if(!S.canEdit)return;
@@ -1049,10 +1049,7 @@ document.addEventListener("click", async e => {
   if (e.target.id === "apvEnviar" && S.canEdit && editId) {
     const f = S.faixas.find(x => x.id === editId); if (!f) return;
     const tok = novoToken();
-    const a = { faixa: f.id, titulo: f.titulo || "", artista: f.artista || "", compositor: f.compositor || "", letra: f.letra || "", ficha: f.ficha || "", isrc: f.isrc || "", data: f.data || "",
-      audios: (() => { const A = (f.arquivos || []).filter(x => !["capa", "canvas"].includes(x.tipo)), O = A.filter(x => x.tipo === "ouvir"); return (O.length ? O : A).map(x => ({ nome: x.nome, tipo: x.tipo, url: x.url })); })(),
-      capa: ((f.arquivos || []).find(x => x.tipo === "capa") || {}).url || "", obs: f.obsArtista || "", pitch: f.pitch || (f.meta || {}).pitch || "", album: f.projeto || (f.meta || {}).album || "", albumData: (f.meta || {}).albumData || "",
-      videos: (f.videos || []).filter(v => v.yt || /^https:/.test(v.onde || "")).map(v => ({ tipo: v.tipo || "Vídeo", url: v.yt || v.onde })), status: "enviado", criadoEm: Date.now(), criadoPor: (auth.currentUser?.email || "").toLowerCase(), visto: false, logado: false };
+    const a = { ...snapUnica(f), status: "enviado", criadoEm: Date.now(), criadoPor: (auth.currentUser?.email || "").toLowerCase(), visto: false, logado: false };
     try { await setDoc(doc(fs, "aprovacoes", tok), a); } catch (x) { $("apvMsg").textContent = "Não deu certo: " + x.code; return; }
     logAuto("Enviada ao artista para aprovação: " + a.titulo + ".");
     if (+f.etapa < 6) { const h = { em: Date.now(), autor: (auth.currentUser?.email || "").toLowerCase(), texto: "Link de aprovação enviado ao artista.", de: +f.etapa, para: 6 };
@@ -1109,6 +1106,23 @@ async function modoAprovar() {
     const txt = `Olá, Janaine! Aqui é ${nome}. ${ok ? "Aprovei" : "Pedi ajustes em"} a faixa "${a.titulo}" no app do selo.${com ? " " + com : ""}`;
     main.innerHTML = `<div class="gate"><h2>${ok ? "Faixa aprovada" : "Pedido de ajustes enviado"}</h2><p>Obrigada, ${esc(nome)}! A Janaine já recebeu a sua resposta no app.</p><div class="acts"><a class="btn pri" style="text-decoration:none;display:inline-flex;align-items:center" href="https://wa.me/${WHATS}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Avisar a Janaine no WhatsApp</a></div><p style="color:var(--mut);font-size:14px">WhatsApp: (41) 99877-1712</p></div>`;
   });
+}
+// o que o artista vê de uma música (link de uma música só)
+const snapUnica = f => ({ faixa: f.id, titulo: f.titulo || "", artista: f.artista || "", compositor: f.compositor || "", letra: f.letra || "", ficha: f.ficha || "", isrc: f.isrc || "", data: f.data || "",
+      audios: (() => { const A = (f.arquivos || []).filter(x => !["capa", "canvas"].includes(x.tipo)), O = A.filter(x => x.tipo === "ouvir"); return (O.length ? O : A).map(x => ({ nome: x.nome, tipo: x.tipo, url: x.url })); })(),
+      capa: ((f.arquivos || []).find(x => x.tipo === "capa") || {}).url || "", obs: f.obsArtista || "", pitch: f.pitch || (f.meta || {}).pitch || "", album: f.projeto || (f.meta || {}).album || "", albumData: (f.meta || {}).albumData || "",
+      videos: (f.videos || []).filter(v => v.yt || /^https:/.test(v.onde || "")).map(v => ({ tipo: v.tipo || "Vídeo", url: v.yt || v.onde })) });
+// Links de aprovação ainda sem resposta se atualizam sozinhos quando a música muda no app
+async function atualizaAprovs(id) {
+  if (!S.canEdit) return;
+  const f = S.faixas.find(x => x.id === id); if (!f) return;
+  for (const a of S.aprov.filter(a => a.status === "enviado" && (a.faixa === id || (a.faixasIds || []).includes(id) || (a.tipo === "album" && f.projeto && norm(a.album) === norm(f.projeto))))) {
+    let up;
+    if (a.tipo === "album") { let F = (a.faixas || []).map(t => t.id === id ? snapApv(f) : t); if (!F.some(t => t.id === id) && +f.etapa !== E_RET) F = [...F, snapApv(f)];
+      F.sort((x, y) => (+x.num || 99) - (+y.num || 99)); up = { faixasIds: F.map(t => t.id) }; const capa = ((f.arquivos || []).find(x => x.tipo === "capa") || {}).url; up = { ...up, faixas: F, ...(capa ? { capa } : {}), atualizadoEm: Date.now() }; }
+    else up = { ...snapUnica(f), atualizadoEm: Date.now() };
+    try { await updateDoc(doc(fs, "aprovacoes", a.id), up); Object.assign(a, up); } catch (x) { console.warn("aprovação", a.id, x); }
+  }
 }
 // ---------- Aprovação do álbum inteiro: um link, as músicas uma embaixo da outra, tocando em sequência ----------
 const snapApv = f => ({ id: f.id, titulo: f.titulo || "", artista: f.artista || "", compositor: f.compositor || "", letra: f.letra || "", ficha: f.ficha || "", isrc: f.isrc || "", data: f.data || "", num: (f.meta || {}).faixaNum || "",
@@ -1212,6 +1226,7 @@ document.addEventListener("submit", async e => {
     const capa = $("albCapa").files[0];
     if (capa) { msg("Enviando a capa…"); const a = await sobeArquivo(ids[0], capa, "capa");
       for (const id of ids) { const atual = (S.faixas.find(x => x.id === id)?.arquivos || []).filter(x => x.tipo !== "capa"); await updateDoc(doc(fs, "faixas", id), { arquivos: [...atual, a] }); } }
+    for (const id of ids) await atualizaAprovs(id);
     logAuto("Álbum " + nome + " organizado no app (" + L.length + " músicas).");
     toast("Álbum salvo."); $("dadosSheet").classList.remove("open"); $("dadosSheet").innerHTML = ""; ALB = null;
   } catch (x) { b.disabled = false; err("Não deu certo: " + (x.code || x.message)); }
@@ -1352,7 +1367,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "21/12 08h15";
+const VERSAO = "21/12 08h30";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -2006,7 +2021,7 @@ async function geraLeve(id, file, masterPath, msgEl) {
     const url = await getDownloadURL(snap.ref); AUDIO_LOCAL[url] = new File([mp3], nome, { type: "audio/mpeg" });
     const f = S.faixas.find(x => x.id === id);
     const arquivos = [...(f?.arquivos || []), { nome, tipo: "ouvir", path, url, tam: mp3.size, de: masterPath }];
-    await updateDoc(doc(fs, "faixas", id), { arquivos }); if (f) { f.arquivos = arquivos; pubVitrine(id, f); if (editId === id) { renderArq(f); renderTr(); } }
+    await updateDoc(doc(fs, "faixas", id), { arquivos }); if (f) { f.arquivos = arquivos; pubVitrine(id, f); atualizaAprovs(id); if (editId === id) { renderArq(f); renderTr(); } }
     msg(""); toast("Versão leve pronta: " + tam(mp3.size) + ", no lugar de " + tam(file.size) + ".");
   } catch (x) { msg("Não consegui criar a versão leve: " + (x.message || x) + ". A master foi salva normalmente."); }
 }
@@ -2121,7 +2136,7 @@ async function trocaArquivo(id, idx, file, msgEl) {
   const arquivos = L.filter(x => !sai.includes(x)); arquivos.splice(Math.min(idx, arquivos.length), 0, novo);
   await updateDoc(doc(fs, "faixas", id), { arquivos }); f.arquivos = arquivos;
   sai.forEach(x => { if (x.path) deleteObject(sref(st, x.path)).catch(() => {}); });
-  pubVitrine(id, f); if (editId === id) { renderArq(f); renderTr(); }
+  pubVitrine(id, f); if (editId === id) { renderArq(f); renderTr(); } atualizaAprovs(id);
   logAuto((TIPO[tipo] || "Arquivo") + " trocado: " + f.titulo + ".");
   diz(""); toast((TIPO[tipo] || "Arquivo") + " trocado.");
   if (tipo === "master" && !/mp3|mpeg|aac|m4a/i.test(file.type + file.name)) geraLeve(id, file, novo.path, msgEl);
