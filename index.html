@@ -170,7 +170,8 @@ body.parc .stc{display:none}
 .au select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;width:100%}
 body.apvmode .top{display:none}body.apvmode main{padding-top:16px}
 .rel-cab{display:flex;gap:18px;align-items:center;background:#163828;color:#fff;border-radius:14px;padding:18px 22px}
-.rel-cab img{height:54px;width:auto}.rel-t{font-size:24px;font-weight:700;line-height:1.1}
+.rel-cab img{height:54px;width:auto;flex:none;object-fit:contain;max-width:45%}
+@media (max-width:480px){.rel-cab{flex-direction:column;align-items:flex-start;gap:10px;padding:16px 18px}.rel-cab img{height:44px;max-width:70%}}.rel-t{font-size:24px;font-weight:700;line-height:1.1}
 .rel-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
 .rel-kpi div{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card)}
 .rel-kpi b{display:block;font-size:30px;line-height:1;color:var(--mid)}.rel-kpi span{font-size:13px;color:var(--mut)}
