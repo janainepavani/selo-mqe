@@ -1012,7 +1012,7 @@ function openVer(id) {
   const f = S.vitrine.find(x => x.id === id); if (!f) return;
   const au = (f.arquivos || []).filter(a => /^https:\/\//.test(a.url));
   $("ver").innerHTML = `<div class="pane"><h3>${esc(f.titulo)}</h3><p style="color:var(--mut);margin:0 0 12px">${esc([f.artista, f.compositor && "comp. " + f.compositor, +f.etapa === E_LANC ? (f.data ? "lançada em " + fmt(f.data) : "lançada") : (f.data ? "previsto para " + fmt(f.data) : "em breve"), f.isrc && "ISRC " + f.isrc].filter(Boolean).join(" · "))}</p>
-  ${(f.obsOne || "").trim() ? `<div class="note" style="margin:0 0 12px"><b>Recado do selo</b><p style="margin:4px 0 0;white-space:pre-wrap">${esc(f.obsOne)}</p></div>` : ""}
+  ${(f.obsOne || "").trim() ? `<div class="note" style="margin:0 0 12px"><b>Observações do selo</b><p style="margin:4px 0 0;white-space:pre-wrap">${esc(f.obsOne)}</p></div>` : ""}
   ${au.map(a => `<div class="au"><div class="h"><b>${esc(a.nome)}</b></div><audio controls controlsList="nodownload" oncontextmenu="return false" preload="none" src="${esc(a.url)}"></audio></div>`).join("") || `<p style="color:var(--mut)">Áudio ainda não disponível.</p>`}
   ${(f.temas || []).length ? `<div class="f"><label>Temas</label><div class="tm">${f.temas.map(t => `<button type="button" class="on" disabled>${esc(t)}</button>`).join("")}</div></div>` : ""}
   ${f.link ? `<p><a class="lnk" href="${esc(f.link)}" target="_blank" rel="noopener">Abrir na plataforma</a></p>` : ""}
@@ -1080,14 +1080,14 @@ async function modoAprovar() {
   const main = $("main"); main.innerHTML = `<p class="empty">Abrindo…</p>`;
   let a;
   try { const d = await getDoc(doc(fs, "aprovacoes", TOK)); if (!d.exists()) throw 0; a = d.data(); }
-  catch (x) { main.innerHTML = `<div class="gate"><h2>Link não encontrado</h2><p>Este link de aprovação não existe ou foi apagado. Fale com a Janaine.</p></div>`; return; }
+  catch (x) { main.innerHTML = `<div class="gate"><h2>Link não encontrado</h2><p>Este link de aprovação não existe ou foi apagado. Fale com o selo.</p></div>`; return; }
   if (a.tipo === "album") return aprovarAlbum(a);
   const sec = (k, titulo, corpo) => corpo ? `<section class="apv-s"><h2 class="frh">${titulo}</h2>${corpo}<label class="chk" style="margin-top:8px"><input type="checkbox" data-item="${k}"> Está correto</label></section>` : "";
   const dados = [a.artista && ["Intérprete", a.artista], a.compositor && ["Compositor", a.compositor], a.isrc && ["ISRC", a.isrc], a.data && ["Lançamento previsto", fmt(a.data)]].filter(Boolean);
   const respondida = a.status !== "enviado";
   main.innerHTML = `<div class="rel"><div class="rel-cab"><img src="logo.png" alt="Músicas que Evangelizam"><div><div class="rel-t">Aprovação da faixa</div><div>${esc(a.titulo)}</div></div></div>
   ${respondida ? `<div class="note" style="margin-top:14px"><b>Obrigada!</b> Esta faixa já foi ${a.status === "aprovado" ? "aprovada" : "devolvida com pedido de ajustes"}${a.nomeResp ? " por " + esc(a.nomeResp) : ""}. Se precisar mudar algo, fale com a Janaine.</div>` :
-  `${(a.obs || "").trim() ? `<div class="note" style="margin-top:14px"><b>Recado da Janaine</b><p style="margin:4px 0 0;white-space:pre-wrap">${esc(a.obs)}</p></div>` : ""}<p style="margin:14px 0">Ouça com atenção e confira cada parte. Marque o que está correto. Se algo precisar mudar, escreva no final e toque em Pedir ajustes.</p>`}
+  `${(a.obs || "").trim() ? `<div class="note" style="margin-top:14px"><b>Observações do selo</b><p style="margin:4px 0 0;white-space:pre-wrap">${esc(a.obs)}</p></div>` : ""}<p style="margin:14px 0">Ouça com atenção e confira cada parte. Marque o que está correto. Se algo precisar mudar, escreva no final e toque em Pedir ajustes.</p>`}
   <section class="apv-s"><h2 class="frh">Áudio</h2>${(a.audios || []).filter(x => /^https:\/\//.test(x.url)).map(x => `<div class="au"><div class="h"><b>${esc(x.tipo === "master" ? "Master" : "Música")}</b> · ${esc(x.nome)}</div><audio controls controlsList="nodownload" oncontextmenu="return false" preload="none" src="${esc(x.url)}"></audio></div>`).join("") || `<p class="rel-v">O áudio ainda não foi anexado.</p>`}${respondida ? "" : `<label class="chk" style="margin-top:8px"><input type="checkbox" data-item="Áudio"> Está correto</label>`}</section>
   ${respondida ? "" : sec("Letra", "Letra", a.letra ? `<div style="white-space:pre-wrap;line-height:1.6">${esc(a.letra)}</div>` : "") + sec("Ficha técnica", "Ficha técnica (músicos e créditos)", a.ficha ? `<div style="white-space:pre-wrap;line-height:1.6">${esc(a.ficha)}</div>` : "") + sec("Dados", "Dados da faixa", dados.length ? dados.map(([k, v]) => `<div class="rel-l"><span>${k}</span><p>${esc(v)}</p></div>`).join("") : "")}
   ${respondida ? "" : sec("Lançamento", "Plano de lançamento", [a.capa && /^https:/.test(a.capa) ? `<img src="${esc(a.capa)}" alt="Capa" style="width:100%;max-width:320px;border-radius:12px;display:block;margin:4px 0 10px">` : "", (a.data || a.album) ? `<div class="rel-l"><span>Data</span><p>${a.data ? "Lançamento previsto para " + fmt(a.data) : "Data ainda a definir"}${a.album ? `. Faz parte de ${esc(a.album)}${a.albumData ? ", com lançamento do álbum em " + fmt(a.albumData) : ""}` : ""}.</p></div>` : "", a.pitch ? `<div class="rel-l"><span>Texto de apresentação (pitching)</span><p style="white-space:pre-wrap">${esc(a.pitch)}</p></div>` : "", (a.videos || []).length ? `<div class="rel-l"><span>Vídeos</span><p>${a.videos.map(v => `${esc(v.tipo)}: <a href="${esc(v.url)}" target="_blank" rel="noopener">abrir</a>`).join("<br>")}</p></div>` : ""].join(""))}
@@ -1105,7 +1105,7 @@ async function modoAprovar() {
     try { await updateDoc(doc(fs, "aprovacoes", TOK), { status: ok ? "aprovado" : "ajustes", nomeResp: nome, comentario: com, itens, respondidoEm: Date.now() }); }
     catch (x) { return err("Não consegui enviar. Tente de novo em instantes."); }
     const txt = `Olá, Janaine! Aqui é ${nome}. ${ok ? "Aprovei" : "Pedi ajustes em"} a faixa "${a.titulo}" no app do selo.${com ? " " + com : ""}`;
-    main.innerHTML = `<div class="gate"><h2>${ok ? "Faixa aprovada" : "Pedido de ajustes enviado"}</h2><p>Obrigada, ${esc(nome)}! A Janaine já recebeu a sua resposta no app.</p><div class="acts"><a class="btn pri" style="text-decoration:none;display:inline-flex;align-items:center" href="https://wa.me/${WHATS}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Avisar a Janaine no WhatsApp</a></div><p style="color:var(--mut);font-size:14px">WhatsApp: (41) 99877-1712</p></div>`;
+    main.innerHTML = `<div class="gate"><h2>${ok ? "Faixa aprovada" : "Pedido de ajustes enviado"}</h2><p>Obrigada, ${esc(nome)}! O selo já recebeu a sua resposta.</p><div class="acts"><a class="btn pri" style="text-decoration:none;display:inline-flex;align-items:center" href="https://wa.me/${WHATS}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Avisar a Janaine no WhatsApp</a></div><p style="color:var(--mut);font-size:14px">WhatsApp: (41) 99877-1712</p></div>`;
   });
 }
 // o que o artista vê de uma música (link de uma música só)
@@ -1249,7 +1249,7 @@ function aprovarAlbum(a) {
     ${respondida ? "" : `<label class="chk" style="margin-top:8px"><input type="checkbox" data-item="${esc(t.titulo)}"> Esta música está correta</label><textarea data-ajuste="${esc(t.titulo)}" rows="2" placeholder="Algum ajuste nesta música? (opcional)" style="margin-top:6px"></textarea>`}</section>`; };
   main.innerHTML = `<div class="rel"><div class="rel-cab"><img src="logo.png" alt="Músicas que Evangelizam"><div><div class="rel-t">Aprovação do álbum</div><div>${esc(a.album || "")}</div></div></div>
   ${respondida ? `<div class="note" style="margin-top:14px"><b>Obrigada!</b> Este álbum já foi ${a.status === "aprovado" ? "aprovado" : "devolvido com pedido de ajustes"}${a.nomeResp ? " por " + esc(a.nomeResp) : ""}.</div>` : ""}
-  ${(a.obs || "").trim() ? `<div class="note" style="margin-top:14px"><b>Recado da Janaine</b><p style="margin:4px 0 0;white-space:pre-wrap">${esc(a.obs)}</p></div>` : ""}
+  ${(a.obs || "").trim() ? `<div class="note" style="margin-top:14px"><b>Observações do selo</b><p style="margin:4px 0 0;white-space:pre-wrap">${esc(a.obs)}</p></div>` : ""}
   ${a.capa && /^https:/.test(a.capa) ? `<img src="${esc(a.capa)}" alt="Capa" style="width:100%;max-width:320px;border-radius:12px;display:block;margin:14px auto 4px">` : ""}
   <p style="margin:14px 0">São ${F.length} músicas, uma embaixo da outra. Toque em <b>Ouvir o álbum inteiro</b> e as músicas tocam em sequência, com a letra de cada uma. Marque as que estão corretas e escreva o que precisar mudar.</p>
   <div class="acts" style="margin-bottom:8px"><button class="btn pri" id="albPlay">Ouvir o álbum inteiro</button></div>
@@ -1275,7 +1275,7 @@ function aprovarAlbum(a) {
     if (!ok && !com) return err("Escreva o que precisa ajustar, na música ou no comentário geral.");
     try { await updateDoc(doc(fs, "aprovacoes", TOK), { status: ok ? "aprovado" : "ajustes", nomeResp: nome, comentario: com, itens, respondidoEm: Date.now() }); }
     catch (x) { return err("Não consegui enviar. Tente de novo em instantes."); }
-    main.innerHTML = `<div class="gate"><h2>${ok ? "Álbum aprovado" : "Pedido de ajustes enviado"}</h2><p>Obrigada, ${esc(nome)}! A Janaine já recebeu a sua resposta no app.</p></div>`;
+    main.innerHTML = `<div class="gate"><h2>${ok ? "Álbum aprovado" : "Pedido de ajustes enviado"}</h2><p>Obrigada, ${esc(nome)}! O selo já recebeu a sua resposta.</p></div>`;
   });
 }
 if (TOK) modoAprovar();
@@ -1375,7 +1375,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "21/12 09h05";
+const VERSAO = "21/12 09h10";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -1626,7 +1626,7 @@ function processaPedidos() {
 async function modoDados() {
   document.body.classList.add("out", "apvmode"); const main = $("main"); main.innerHTML = `<p class="empty">Abrindo…</p>`;
   let p; try { const d = await getDoc(doc(fs, "pedidos", TOKD)); if (!d.exists()) throw 0; p = d.data(); }
-  catch (x) { main.innerHTML = `<div class="gate"><h2>Link não encontrado</h2><p>Este link não existe ou foi apagado. Fale com a Janaine.</p></div>`; return; }
+  catch (x) { main.innerHTML = `<div class="gate"><h2>Link não encontrado</h2><p>Este link não existe ou foi apagado. Fale com o selo.</p></div>`; return; }
   const alb = p.tipo === "album", rotulo = alb ? "Dados do álbum" : "Dados da faixa";
   const cab = `<div class="rel-cab"><img src="logo.png" alt="Músicas que Evangelizam"><div><div class="rel-t">${rotulo}</div><div>${esc(p.titulo)}</div></div></div>`;
   if (p.status !== "enviado") { main.innerHTML = `<div class="rel">${cab}<div class="note" style="margin-top:14px"><b>Obrigada!</b> Estes dados já foram enviados. Se precisar corrigir algo, fale com a Janaine.</div></div>`; return; }
@@ -1658,7 +1658,7 @@ async function modoDados() {
     try { await updateDoc(doc(fs, "pedidos", TOKD), { status: "respondido", resposta: r, respondidoEm: Date.now(), arquivos }); }
     catch (x) { $("dErr").textContent = "Não consegui enviar. Tente de novo em instantes."; return; }
     const txt = `Olá, Janaine! Aqui é ${r.nomeResp}. Preenchi os dados ${alb ? "do álbum \"" + r.album + "\"" : "da faixa \"" + r.titulo + "\""} no app do selo.`;
-    main.innerHTML = `<div class="gate"><h2>Dados enviados</h2><p>Obrigada, ${esc(r.nomeResp)}! A Janaine já recebeu tudo no app.</p><div class="acts"><a class="btn pri" style="text-decoration:none;display:inline-flex;align-items:center" href="https://wa.me/${WHATS}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Avisar a Janaine no WhatsApp</a></div></div>`;
+    main.innerHTML = `<div class="gate"><h2>Dados enviados</h2><p>Obrigada, ${esc(r.nomeResp)}! O selo já recebeu tudo no app.</p><div class="acts"><a class="btn pri" style="text-decoration:none;display:inline-flex;align-items:center" href="https://wa.me/${WHATS}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Avisar a Janaine no WhatsApp</a></div></div>`;
     try { scrollTo(0, 0); } catch (x) {}
   });
 }
@@ -1722,7 +1722,7 @@ function albumFormHTML(pre) {
   return `<h2 class="frh">Dados do álbum</h2><p class="dica">Valem para todas as músicas.</p>
     <div class="f"><label>Tipo</label><select data-k="albTipo" class="self"><option${pre.albTipo === "EP" ? "" : " selected"}>Álbum</option><option${pre.albTipo === "EP" ? " selected" : ""}>EP</option></select></div>
     <div class="f"><label>O que você está mandando agora?</label><select data-k="envio" class="self"><option value="todas"${pre.envio === "parte" ? "" : " selected"}>Todas as músicas do álbum</option><option value="parte"${pre.envio === "parte" ? " selected" : ""}>Só uma parte (um ou mais singles). O resto vem depois</option></select>
-      <p class="dica">Se mandar só uma parte, depois a Janaine te manda um novo link do mesmo álbum, já com o que você enviou agora, para completar.</p></div>
+      <p class="dica">Se mandar só uma parte, depois o selo te manda um novo link do mesmo álbum, já com o que você enviou agora, para completar.</p></div>
     ${ALB_TOPO.slice(0, 2).map(([k, t, a, o]) => campoHTML(k, t, a, o, pre[k])).join("")}${dataHTML("albumData", "Data de lançamento do álbum", pre.albumData, "Deixe em branco se ainda não tem.")}${upHTML("capa", "Capa do álbum (JPG ou PNG, 3000 x 3000)")}
     ${ALB_TOPO.slice(2).map(([k, t, a, o]) => campoHTML(k, t, a, o, pre[k])).join("")}${musGrid("musA", pre.musicos, "Músicos do álbum", "Quem tocou na maior parte das músicas. Diferenças de cada faixa vão no bloco da música.")}
     ${campoHTML("pitch", "Pitching do álbum: a história do projeto, o conceito e para quem ele fala", 1, 0, pre.pitch)}
