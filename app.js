@@ -54,9 +54,9 @@ const db = {
   doc: p => { const r = doc(fs, p); return { set: d => setDoc(r, d), update: d => updateDoc(r, d), delete: () => deleteDoc(r) }; }
 };
 
-const ETAPAS=["Para ouvir","Curadoria","Pós-produção","Aprovação final","Conversa com o artista","Planejar lançamento","Aprovação do artista","Com a ONErpm","Lançada","Retida"];
+const ETAPAS=["Aguardando arquivos","Curadoria","Pós-produção","Aprovação final","Conversa com o artista","Planejar lançamento","Aprovação do artista","Com a ONErpm","Lançada","Retida"];
 const E_ONE=7,E_LANC=8,E_RET=9; // 0 a 6: em trabalho · 7: enviada à ONErpm (Próximos lançamentos) · 8: Catálogo · 9: Retida, separada
-const emTrabalho=f=>+f.etapa<E_ONE; // a etapa 0 (Para ouvir) foi juntada com a Curadoria e não aparece mais
+const emTrabalho=f=>+f.etapa<E_ONE; // 0: ainda esperando receber os arquivos da música
 const DIR=["Liberação pendente","Liberação pedida","Liberado","Não liberado","Só cadastrar","Cadastrada"]; // 0 a 3: música de terceiros · 4 e 5: obra própria, sem liberação
 const MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
 const TOK = new URLSearchParams(location.search).get("aprovar");
@@ -87,11 +87,11 @@ const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const hoje=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const fmt=s=>{if(!s)return"";const[y,m,d]=s.split("-");return +d+" "+MES[+m-1]+" "+y};
 
-$("fEtapa").innerHTML=ETAPAS.map((e,i)=>i===0?"":`<option value="${i}">${e}</option>`).join("").replace(`<option value="${E_RET}">Retida</option>`,`<option value="${E_RET}">Retida (separada: não aprovada ou artista não topou)</option>`);
+$("fEtapa").innerHTML=ETAPAS.map((e,i)=>`<option value="${i}">${e}</option>`).join("").replace(`<option value="${E_RET}">Retida</option>`,`<option value="${E_RET}">Retida (separada: não aprovada ou artista não topou)</option>`);
 
 function rule(){
   const c=ETAPAS.map((_,i)=>vis().filter(f=>+f.etapa===i).length);
-  $("rule").innerHTML=ETAPAS.map((e,i)=>i===0||(i===E_RET&&!c[i])?"":`<button class="st${i===E_RET?" ret":""}${S.etapa===i?" on":""}" data-e="${i}" aria-pressed="${S.etapa===i}"><b>${c[i]}</b><span>${i===E_RET?"Retidas":e}</span></button>`).join("");
+  $("rule").innerHTML=ETAPAS.map((e,i)=>(i===0||i===E_RET)&&!c[i]?"":`<button class="st${i===E_RET?" ret":""}${S.etapa===i?" on":""}" data-e="${i}" aria-pressed="${S.etapa===i}"><b>${c[i]}</b><span>${i===E_RET?"Retidas":e}</span></button>`).join("");
   const abertas=S.pend.filter(p=>!p.feito).length;
   $("sum").textContent=S.ok?`${vis().length} faixas ${S.fr?"em "+frNome(S.fr):"no fluxo"} · ${abertas} pendências abertas`:"Carregando o selo…";
 }
@@ -253,7 +253,7 @@ function openSheet(f){
   $("fFrente").innerHTML=`<option value="">Sem frente</option>`+FR().map(x=>`<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join("");
   $("fFrente").value=f?(f.frente||""):S.fr;
   $("fTitulo").value=f?.titulo||"";$("fProjeto").value=f?.projeto||"";$("fArtista").value=f?.artista||"";
-  $("fEtapa").value=f?Math.max(1,+f.etapa||0):(S.etapa>0&&S.etapa<E_ONE?S.etapa:1);$("fTopou").value=f?.topou||"";$("fLetraOk").checked=!!f?.letraOk;$("fLetraOkInfo").textContent=f?.letraOk?"por "+(f.letraOk.por||"").split("@")[0]+" em "+fmt(isoD(new Date(f.letraOk.em))):"";$("fDireitos").value=f?+f.direitos||0:0;
+  $("fEtapa").value=f?(+f.etapa||0):(S.etapa>=0&&S.etapa<E_ONE?S.etapa:1);$("fTopou").value=f?.topou||"";$("fLetraOk").checked=!!f?.letraOk;$("fLetraOkInfo").textContent=f?.letraOk?"por "+(f.letraOk.por||"").split("@")[0]+" em "+fmt(isoD(new Date(f.letraOk.em))):"";$("fDireitos").value=f?+f.direitos||0:0;
   $("fCompositor").value=f?.compositor||"";$("fTipo").value=f?.tipo||"A confirmar";
   $("fData").value=f?.data||"";$("fNotas").value=f?.notas||"";$("fObsArt").value=f?.obsArtista||"";$("fObsOne").value=f?.obsOne||"";$("obsEuBox").hidden=!S.isAdmin;$("fObsEu").value=f&&S.isAdmin?((S.privado||[]).find(x=>x.id===f.id)?.texto||""):"";$("fIsrc").value=f?.isrc||"";$("fVitrine").checked=!!f?.vitrine;$("fLink").value=f?.link||"";
   $("fLetra").value=f?.letra||"";$("fDrive").value=f?.drive||"";fTemas=(f?.temas||[]).slice();fTemasOff=[];if($("tmMsg"))$("tmMsg").textContent="";
@@ -509,6 +509,7 @@ document.addEventListener("change", async e => {
       const arquivos = [...(f?.arquivos || []), { nome: file.name, tipo, path, url, tam: file.size }];
       await updateDoc(doc(fs, "faixas", id), { arquivos }); pubVitrine(id, { ...f, arquivos });
       if (f && editId === id) { f.arquivos = arquivos; renderTr(); }
+      if (f && +f.etapa === 0 && !["capa", "canvas"].includes(tipo)) chegouArquivo(f);
       if (tipo === "master" && !/mp3|mpeg|aac|m4a/i.test(file.type + file.name)) geraLeve(id, file, path, msg);
       toast(tipo === "capa" ? "Capa enviada." : "Áudio enviado."); logAuto("Áudio enviado: " + (f?.titulo || "") + " (" + (TIPO[tipo] || "") + ").");
     });
@@ -1231,7 +1232,7 @@ document.addEventListener("submit", async e => {
       const atualA = (S.faixas.find(x => x.id === id)?.arquivos || []), idxA = atualA.findIndex(x => !["capa", "canvas"].includes(x.tipo) && !x.de);
       if (r.file && idxA >= 0) { await trocaArquivo(id, idxA, r.file, $("albMsg")); }
       else if (r.file) { const a = await sobeArquivo(id, r.file, "master", p => msg("Enviando o áudio de " + r.titulo + "… " + Math.round(p * 100) + "%"));
-        const atual = S.faixas.find(x => x.id === id)?.arquivos || []; await updateDoc(doc(fs, "faixas", id), { arquivos: [...atual, a] }); const fx = S.faixas.find(x => x.id === id); if (fx) fx.arquivos = [...atual, a];
+        const atual = S.faixas.find(x => x.id === id)?.arquivos || []; await updateDoc(doc(fs, "faixas", id), { arquivos: [...atual, a] }); const fx = S.faixas.find(x => x.id === id); if (fx) { fx.arquivos = [...atual, a]; if (+fx.etapa === 0) await chegouArquivo(fx); }
         if (!/mp3|mpeg|aac|m4a/i.test(r.file.type + r.file.name)) { msg("Criando a versão leve de " + r.titulo + "…"); await geraLeve(id, r.file, a.path, $("albMsg")); } }
     }
     const capa = $("albCapa").files[0];
@@ -1380,7 +1381,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "21/12 09h20";
+const VERSAO = "21/12 09h30";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
@@ -2068,8 +2069,9 @@ document.addEventListener("submit", async e => {
 // ---------- Andamento: anotações de cada música (o que ouvi, o que precisa mudar, o que foi feito) ----------
 // decisões de cada etapa: [rótulo, etapa de destino, extras]
 function decisoes(f) {
-  const e = Math.max(1, +f.etapa || 0), depoisAprov = f.topou === "sim" ? 5 : 4;
+  const e = +f.etapa || 0, depoisAprov = f.topou === "sim" ? 5 : 4;
   return ({
+    0: [["Arquivos recebidos: vai para a Curadoria", 1]],
     1: [["Vai para pós-produção", 2], ["Aprovada sem ajustes", depoisAprov], ["Reter: não aprovada", E_RET, { motivo: "audio" }]],
     2: [["Pós-produção pronta: ouvir de novo", 3]],
     3: [["Aprovada", depoisAprov], ["Precisa de mais ajustes", 2], ["Reter: não ficou boa", E_RET, { motivo: "audio" }]],
@@ -2114,7 +2116,6 @@ document.addEventListener("click", async e => {
 // ---------- Migração para o fluxo novo (uma vez por faixa) ----------
 // antigo: 0 Origem, 1 Curadoria, 2 Pós, 3 Aprovação, 4 Preparação (enviado = ONErpm), 5 Lançado, e a marca "ajuste"
 async function migraFluxo() {
-  for (const f of S.faixas.filter(f => f.fluxo === 2 && !(+f.etapa > 0))) { try { await updateDoc(doc(fs, "faixas", f.id), { etapa: 1 }); f.etapa = 1; } catch (x) {} }
   const L = S.faixas.filter(f => f.fluxo !== 2); if (!L.length) { render(); return; }
   for (const f of L) {
     const e = +f.etapa || 0; let n = e === 5 ? E_LANC : e === 4 ? (f.enviado ? E_ONE : 5) : e === 3 ? 3 : Math.max(1, e);
@@ -2159,3 +2160,9 @@ document.addEventListener("change", async e => {
   const file = inp.files[0]; if (!file) return;
   try { await trocaArquivo(editId, +inp.dataset.troca, file, $("upMsg")); } catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
 });
+
+// a música que esperava arquivos vai sozinha para a Curadoria quando chega o primeiro áudio
+async function chegouArquivo(f) {
+  const h = { em: Date.now(), autor: (auth.currentUser?.email || "").toLowerCase(), texto: "Áudio recebido.", de: 0, para: 1, auto: true };
+  try { await updateDoc(doc(fs, "faixas", f.id), { etapa: 1, historico: [...(f.historico || []), h] }); f.etapa = 1; if (editId === f.id) { $("fEtapa").value = 1; renderHist(f); } logAuto(f.titulo + " passou para Curadoria (áudio recebido)."); } catch (x) {}
+}
