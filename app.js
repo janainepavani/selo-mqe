@@ -1269,8 +1269,11 @@ function aprovarAlbum(a) {
     ${(t.letra || "").trim() ? `<div class="alb-letra">${esc(t.letra)}</div>` : `<p class="dica">Letra ainda não cadastrada.</p>`}
     <details style="margin-top:8px"><summary>Créditos e dados</summary><div class="rel-l"><span>Intérprete</span><p>${esc(t.artista || "")}</p></div>${t.compositor ? `<div class="rel-l"><span>Compositor</span><p>${esc(t.compositor)}</p></div>` : ""}${t.isrc ? `<div class="rel-l"><span>ISRC</span><p>${esc(t.isrc)}</p></div>` : ""}${t.ficha ? `<div style="white-space:pre-wrap;line-height:1.6;margin-top:6px">${esc(t.ficha)}</div>` : ""}</details>
     ${botoes(k)}</section>`; };
-  const resumo = () => { const n = itens.filter(x => R[x.k]).length, aj = itens.filter(x => R[x.k]?.status === "ajustes").length;
-    return n === itens.length ? `<b>Tudo respondido.</b> ${aj ? aj + (aj === 1 ? " item com ajustes." : " itens com ajustes.") : "Todas as músicas aprovadas."} O selo já recebeu. Você ainda pode mudar uma resposta enquanto o link estiver aberto.` : `Respondidas: ${n} de ${itens.length}.`; };
+  const resumo = () => { const M = itens.filter(x => x.k !== "plano"), tot = M.length, ap = M.filter(x => R[x.k]?.status === "aprovado").length, aj = M.filter(x => R[x.k]?.status === "ajustes").length, falta = tot - ap - aj, pc = tot ? Math.round(ap / tot * 100) : 0, pl = itens.find(x => x.k === "plano");
+    return `<div class="apv-prog"><div class="apv-pc"><b>${pc}%</b> aprovado</div><div class="apv-bar"><div style="width:${pc}%"></div>${aj ? `<div class="aj" style="width:${tot ? aj / tot * 100 : 0}%"></div>` : ""}</div>
+      <p><b>${ap} de ${tot}</b> ${tot === 1 ? "música aprovada" : "músicas aprovadas"}${aj ? ` · ${aj} com ajustes pedidos` : ""}${falta ? ` · ${falta === 1 ? "falta 1" : "faltam " + falta}` : ""}.</p>
+      ${pl ? `<p>Plano de lançamento: ${R.plano ? (R.plano.status === "aprovado" ? "aprovado" : "ajustes pedidos") : "ainda sem resposta"}.</p>` : ""}
+      ${!falta && (!pl || R.plano) ? `<p><b>Tudo respondido.</b> O selo já recebeu. Você ainda pode mudar uma resposta enquanto o link estiver aberto.</p>` : ""}</div>`; };
   main.innerHTML = `<div class="rel"><div class="rel-cab"><img src="logo.png" alt="Músicas que Evangelizam"><div><div class="rel-t">Aprovação do álbum</div><div>${esc(a.album || "")}</div></div></div>
   ${fechada ? `<div class="note" style="margin-top:14px"><b>Obrigada!</b> Este álbum já foi respondido${a.nomeResp ? " por " + esc(a.nomeResp) : ""}.</div>` : ""}
   ${(a.obs || "").trim() ? `<div class="note" style="margin-top:14px"><b>Observações do selo</b><p style="margin:4px 0 0;white-space:pre-wrap">${esc(a.obs)}</p></div>` : ""}
@@ -1402,7 +1405,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "22/12 22h40";
+const VERSAO = "22/12 22h50";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
