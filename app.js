@@ -1046,7 +1046,7 @@ function renderApv(f) {
   const el = $("apv"); if (!el) return;
   if (!f) { el.innerHTML = S.canEdit ? `<p style="color:var(--mut);margin:0;font-size:14px">Salve a faixa primeiro para mandar ao artista.</p>` : ""; return; }
   const L = apvDe(f.id);
-  el.innerHTML = L.map(a => { const rf = a.tipo === "album" ? (a.respostas || {})[f.id] : null; return `<div class="au"><div class="h"><b>${a.tipo === "album" ? "Álbum: " + (rf ? (rf.status === "aprovado" ? "esta música foi aprovada" : "pediram ajustes nesta música") : "esta música ainda sem resposta") : (APV[a.status] || a.status)}</b><span style="color:var(--mut)">enviado em ${fmt(isoD(new Date(a.criadoEm || Date.now())))}</span></div>${rf?.texto ? `<p style="margin:6px 0 0;white-space:pre-wrap"><b>Ajustes:</b> ${esc(rf.texto)}</p>` : ""}${rf ? `<p style="margin:4px 0 0;color:var(--mut);font-size:13px">${esc(rf.nome || "")} em ${fmt(isoD(new Date(rf.em)))}</p>` : ""}
+  el.innerHTML = L.map(a => { const rf = a.tipo === "album" ? (a.respostas || {})[f.id] : null; return `<div class="au"><div class="h"><b>${a.tipo === "album" ? "Álbum: " + (rf ? (rf.status === "aprovado" ? "esta música foi aprovada" : "pediram ajustes nesta música") : "esta música ainda sem resposta") : (APV[a.status] || a.status)}</b><span style="color:var(--mut)">enviado em ${fmt(isoD(new Date(a.criadoEm || Date.now())))}</span></div>${rf?.texto ? `<p style="margin:6px 0 0;white-space:pre-wrap"><b>Ajustes:</b> ${esc(rf.texto)}</p>` : ""}${rf ? `<p style="margin:4px 0 0;color:var(--mut);font-size:13px">${esc(rf.nome || "")} em ${fmt(isoD(new Date(rf.em)))}</p>` : ""}${a.tipo === "album" && a.respostas?.geral?.texto ? `<p style="margin:6px 0 0;white-space:pre-wrap"><b>Observação sobre o álbum:</b> ${esc(a.respostas.geral.texto)}</p>` : ""}
     ${a.status !== "enviado" ? `<p style="margin:6px 0 0">${esc(a.nomeResp || "")}${a.respondidoEm ? " em " + fmt(isoD(new Date(a.respondidoEm))) : ""}${(a.itens || []).length ? ". Conferiu: " + esc(a.itens.join(", ")) : ""}</p>${a.comentario ? `<p style="margin:6px 0 0;white-space:pre-wrap"><b>Comentário:</b> ${esc(a.comentario)}</p>` : ""}` :
     `<div class="up" style="margin-top:6px"><button type="button" class="btn" data-apvcopia="${esc(a.id)}">Copiar mensagem com o link</button></div>`}</div>`; }).join("") +
     (S.canEdit ? `<div class="up"><button type="button" class="btn pri" id="apvEnviar">Enviar esta música para aprovação</button>${f.projeto ? `<button type="button" class="btn" id="apvAlbum">Enviar o álbum inteiro (${S.faixas.filter(x => norm(x.projeto) === norm(f.projeto) && +x.etapa !== E_RET).length} músicas)</button>` : ""}<span id="apvMsg" style="color:var(--mut);font-size:14px">Salve antes as mudanças. O artista recebe a faixa como está agora.</span></div>` : "");
@@ -1077,7 +1077,7 @@ function processaRespostas() {
     const vistas = a.respVistas || {}, novas = Object.entries(a.respostas).filter(([k, r]) => (vistas[k] || 0) < (r.em || 0)); if (!novas.length) continue;
     const nv = { ...vistas }; novas.forEach(([k, r]) => { nv[k] = r.em || Date.now();
       const t = (a.faixas || []).find(x => (x.id || x.titulo) === k), nomeIt = k === "plano" ? "o plano de lançamento de " + a.album : (t ? t.titulo : k);
-      const txt = (r.nome || a.artista || "O artista") + (r.status === "aprovado" ? " aprovou " : " pediu ajustes em ") + nomeIt + (r.texto ? ": " + r.texto : ".");
+      const txt = k === "geral" ? (r.nome || a.artista || "O artista") + " deixou uma observação sobre o álbum " + a.album + ": " + r.texto : (r.nome || a.artista || "O artista") + (r.status === "aprovado" ? " aprovou " : " pediu ajustes em ") + nomeIt + (r.texto ? ": " + r.texto : ".");
       if (!avisados.has(a.id + k + r.em)) { avisados.add(a.id + k + r.em); toast(txt); logAuto(txt); }
       const fx = t?.id && S.faixas.find(x => x.id === t.id);
       if (fx) { const h = { em: Date.now(), autor: "", texto: txt, auto: true }; updateDoc(doc(fs, "faixas", fx.id), { historico: [...(fx.historico || []), h] }).catch(() => {}); } });
@@ -1283,6 +1283,8 @@ function aprovarAlbum(a) {
   <div class="acts" style="margin-bottom:8px"><button class="btn pri" id="albPlay">Ouvir o álbum inteiro</button></div>
   ${F.map(bloco).join("")}
   ${(a.albumData || a.pitch) ? `<section class="apv-s"><h2 class="frh">Plano de lançamento</h2>${a.albumData ? `<div class="rel-l"><span>Data</span><p>Lançamento do álbum previsto para ${fmt(a.albumData)}.</p></div>` : ""}${a.pitch ? `<div class="rel-l"><span>Texto de apresentação</span><p style="white-space:pre-wrap">${esc(a.pitch)}</p></div>` : ""}${botoes("plano")}</section>` : ""}
+  <section class="apv-s"><h2 class="frh">Observações sobre o álbum</h2>
+    ${fechada ? (R.geral?.texto ? `<p style="white-space:pre-wrap">${esc(R.geral.texto)}</p>` : `<p class="dica">Nenhuma observação geral.</p>`) : `<p class="dica" style="margin-top:0">Algo sobre o álbum como um todo: ordem das músicas, capa, nome, impressões gerais. É opcional.</p><textarea id="albGeral" rows="4">${esc(R.geral?.texto || "")}</textarea><div class="acts" style="margin-top:6px"><button type="button" class="btn pri" id="albGeralEnv">Enviar observação</button></div><p class="dica" id="albGeralMsg">${R.geral ? "Observação enviada." : ""}</p>`}</section>
   <div class="note" id="albResumo" style="margin-top:14px">${resumo()}</div>
   <div class="rel-pe">Selo Músicas que Evangelizam · TV Evangelizar</div></div>`;
   const aud = [...main.querySelectorAll("audio[data-alb]")];
@@ -1297,11 +1299,14 @@ function aprovarAlbum(a) {
     R[k] = { status, texto: (texto || "").slice(0, 2000), nome, em: Date.now() };
     try { await updateDoc(doc(fs, "aprovacoes", TOK), { respostas: R, nomeResp: nome }); }
     catch (x) { delete R[k]; if (err) err.textContent = "Não consegui enviar. Tente de novo em instantes."; return; }
+    if (k === "geral") return;
     const box = boxDe(k); if (box) { box.querySelector(".apv-r")?.remove(); box.insertAdjacentHTML("afterbegin", respHTML(k)); box.querySelector(".apv-aj").hidden = true; }
     $("albResumo").innerHTML = resumo();
   };
   main.addEventListener("click", e => {
     if (e.target.id === "albPlay") { toca(0); return; }
+    if (e.target.id === "albGeralEnv") { const txt = $("albGeral").value.trim(); if (!txt) { $("albGeralMsg").textContent = "Escreva a observação antes de enviar."; return; }
+      responde("geral", "obs", txt).then(() => { if (R.geral) $("albGeralMsg").textContent = "Observação enviada. Se quiser, pode editar e enviar de novo."; }); return; }
     const ok = e.target.closest("[data-ok]"); if (ok) return responde(ok.dataset.ok, "aprovado", "");
     const aj = e.target.closest("[data-aj]"); if (aj) { const box = aj.closest(".apv-box"), w = box.querySelector(".apv-aj"); w.hidden = false; w.querySelector("textarea").focus(); return; }
     const env = e.target.closest("[data-ajenv]"); if (env) { const k = env.dataset.ajenv, txt = env.closest(".apv-aj").querySelector("textarea").value.trim();
@@ -1405,7 +1410,7 @@ document.addEventListener("click", async e => {
   catch (x) { toast("Não deu certo: " + (x.code || x.message)); }
   e.target.disabled = false; e.target.textContent = "Levar as faixas dos relatórios para o Catálogo";
 });
-const VERSAO = "22/12 22h50";
+const VERSAO = "22/12 23h00";
 
 function quando(ms) { const d = new Date(ms); return fmt(isoD(d)) + " às " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); }
 
