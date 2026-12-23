@@ -44,6 +44,12 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'nomeResp', 'comentario', 'itens', 'respondidoEm'])
         && request.resource.data.nomeResp is string && request.resource.data.nomeResp.size() <= 120
         && request.resource.data.comentario is string && request.resource.data.comentario.size() <= 4000;
+      // álbum: o artista responde música por música (pode mudar a resposta enquanto o link estiver aberto)
+      allow update: if resource.data.status == 'enviado'
+        && request.resource.data.status == 'enviado'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['respostas', 'nomeResp'])
+        && request.resource.data.respostas is map && request.resource.data.respostas.size() <= 80
+        && request.resource.data.nomeResp is string && request.resource.data.nomeResp.size() <= 120;
     }
 
     // Dados do selo: a equipe lê tudo; a ONErpm lê só a vitrine e os números; quem edita escreve
